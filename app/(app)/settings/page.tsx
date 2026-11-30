@@ -63,7 +63,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <Head title="Zoho Projects" ok={connected} />
           <p className="text-sm text-ink-2">Portal <b>{config.zoho.portalName}</b> on {config.zoho.apiBase.replace("https://", "")}. Full sync every {config.jobs.syncIntervalMin} min, plus instant updates from the webhook.</p>
           <div className="text-xs text-ink-3">Last successful sync: {lastOk ? fmtDateTime(new Date(lastOk)) : "never"}</div>
-          <div className={`text-xs ${canWrite ? "text-goodText" : "text-warnText"}`}>{canWrite ? "Can apply approved changes (edit access)" : "Read-only connection — reconnect to allow approved changes to update Zoho"}</div>
+          <div className={`text-xs ${canWrite ? "text-goodText" : "text-warnText"}`}>{canWrite ? "Can post comments to Zoho" : "Read-only connection: click Reconnect so replies and follow-ups reach Zoho"}</div>
           <div className="flex flex-wrap gap-2 pt-1">
             {zohoConfigured() ? <a href="/api/auth/login?purpose=connect" className="btn"><Icon name="refresh" size={15} />{connected ? "Reconnect" : "Connect Zoho Projects"}</a> : <span className="text-xs text-crit">Set ZOHO_CLIENT_ID / ZOHO_CLIENT_SECRET first</span>}
             {connected && <form action={syncNow}><button className="btn btn-primary"><Icon name="refresh" size={15} />Sync now</button></form>}
