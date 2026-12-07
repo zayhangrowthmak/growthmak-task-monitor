@@ -13,6 +13,7 @@ const LOGOS: [RegExp, string][] = [
   [/technobriq/i, "technobriq"],
   [/fragrance/i, "fragrance-secrets"],
   [/zuve/i, "zuve"],
+  [/^growthmak$/i, "growthmak"],
 ];
 
 export function logoFor(name: string): string | null {
