@@ -145,6 +145,25 @@ export async function fullSync(): Promise<string> {
     // Only count it as the baseline once tasks actually arrived (an empty first sync doesn't count)
     if (baseline && taskCount > 0) await setState("alerts.baseline", new Date().toISOString());
 
+    // Archived / finished projects: Zoho's v3 list only returns live ones. Read the archived list too
+    // (read-only) so the Clients page can show clients we no longer actively work with.
+    try {
+      const seen = new Set(rawProjects.map((rp: any) => String(rp.id ?? rp.id_string)));
+      for (let index = 1; index < 2000; index += 100) {
+        const json = await zget<any>(`/restapi/portal/${portal}/projects/`, { status: "archived", index, range: 100 });
+        const items: any[] = listFrom(json, "projects");
+        for (const rp of items) {
+          const id = String(rp.id_string ?? rp.id);
+          if (!id || seen.has(id)) continue;
+          const name = String(rp.name ?? "");
+          const data = { name, prefix: rp.key ?? rp.prefix ?? null, zohoStatus: String(rp.status ?? "archived"), active: false, url: `${config.zoho.webBase}/portal/${config.zoho.portalName}#zp/projects/${id}` };
+          await prisma.project.upsert({ where: { id }, create: { id, ...data }, update: data });
+        }
+        if (items.length < 100) break;
+      }
+    } catch (e) {
+      console.error("[sync] archived projects", String((e as any)?.message ?? e).slice(0, 200));
+    }
     const detail = `${projectCount} active projects (of ${rawProjects.length} in Zoho), ${taskCount} tasks, ${scored.alerts} alerts`;
     await prisma.syncLog.update({ where: { id: log.id }, data: { ok: true, finishedAt: new Date(), detail } });
     await setState("sync.last_ok", new Date().toISOString());
