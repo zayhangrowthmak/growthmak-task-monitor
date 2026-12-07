@@ -11,40 +11,37 @@ const STATUS_STAMP: Record<string, string> = {
 };
 const titleCase = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
-/** A small, paper-like first page of the contract. Opens the contract in Zoho Contracts. */
+/** A small, paper-like first page of the contract. Opens its contract map; "Open in Zoho" opens Zoho Contracts. */
 export function ContractPage({ c, size = "md" }: { c: Contract; size?: "sm" | "md" }) {
   const w = size === "sm" ? "w-[104px]" : "w-[132px]";
   const s = obligationSummary(c);
   return (
-    <a
-      href={contractUrl(c)}
-      target="_blank"
-      rel="noreferrer"
-      title={`Open "${c.title}" in Zoho Contracts`}
-      className={`group relative block ${w} shrink-0 focus-visible:outline-none`}
-    >
-      {/* paper stack */}
-      <span aria-hidden className="absolute inset-0 translate-x-1 translate-y-1 rounded-[6px] bg-white/60 shadow-sm ring-1 ring-black/5 dark:bg-white/20" />
-      <span className="relative flex aspect-[1/1.414] flex-col overflow-hidden rounded-[6px] bg-white text-[#1f2430] shadow-md ring-1 ring-black/10 transition group-hover:-translate-y-0.5 group-hover:shadow-lg group-focus-visible:ring-2 group-focus-visible:ring-brand">
-        <span className="h-1.5 w-full bg-[#7cc4f0]" aria-hidden />
-        <span className="flex items-center justify-between px-2 pt-1.5">
-          <img src="/logo-mark.png" alt="" className="h-3.5 w-auto opacity-80" />
-          <span className={`rotate-[-6deg] rounded-[3px] border px-1 text-[6.5px] font-bold uppercase tracking-wide ${STATUS_STAMP[c.status] ?? "text-[#555] border-[#555]"}`}>{c.status === "DRAFT COMPLETED" ? "Draft ready" : titleCase(c.status)}</span>
+    <div className={`${w} shrink-0`}>
+      <a href={`/clients/contracts/${c.slug}`} title={`Open the contract map for "${c.title}"`} className="group relative block focus-visible:outline-none">
+        {/* paper stack */}
+        <span aria-hidden className="absolute inset-0 translate-x-1 translate-y-1 rounded-[6px] bg-white/60 shadow-sm ring-1 ring-black/5 dark:bg-white/20" />
+        <span className="relative flex aspect-[1/1.414] flex-col overflow-hidden rounded-[6px] bg-white text-[#1f2430] shadow-md ring-1 ring-black/10 transition group-hover:-translate-y-0.5 group-hover:shadow-lg group-focus-visible:ring-2 group-focus-visible:ring-brand">
+          <span className="h-1.5 w-full bg-[#7cc4f0]" aria-hidden />
+          <span className="flex items-center justify-between px-2 pt-1.5">
+            <img src="/logo-mark.png" alt="" className="h-3.5 w-auto opacity-80" />
+            <span className={`rotate-[-6deg] rounded-[3px] border px-1 text-[6.5px] font-bold uppercase tracking-wide ${STATUS_STAMP[c.status] ?? "text-[#555] border-[#555]"}`}>{c.status === "DRAFT COMPLETED" ? "Draft ready" : titleCase(c.status)}</span>
+          </span>
+          <span className="px-2 pt-1.5 text-[8.5px] font-bold leading-tight line-clamp-3">{c.title}</span>
+          <span className="px-2 pt-0.5 text-[6.5px] text-[#6b7280]">{c.type} · {c.createdOn}</span>
+          <span className="mt-1.5 space-y-[3px] px-2" aria-hidden>
+            {[92, 100, 84, 96, 70, 88, 60].map((x, i) => <span key={i} className="block h-[2px] rounded bg-[#e3e6ec]" style={{ width: `${x}%` }} />)}
+          </span>
+          <span className="mt-auto flex items-center justify-between border-t border-[#eef0f3] px-2 py-1 text-[6.5px] text-[#6b7280]">
+            <span>{s.total} obligation{s.total === 1 ? "" : "s"}</span>
+            <span className="font-mono">…{c.id.slice(-5)}</span>
+          </span>
         </span>
-        <span className="px-2 pt-1.5 text-[8.5px] font-bold leading-tight line-clamp-3">{c.title}</span>
-        <span className="px-2 pt-0.5 text-[6.5px] text-[#6b7280]">{c.type} · {c.createdOn}</span>
-        <span className="mt-1.5 space-y-[3px] px-2" aria-hidden>
-          {[92, 100, 84, 96, 70, 88, 60].map((x, i) => <span key={i} className="block h-[2px] rounded bg-[#e3e6ec]" style={{ width: `${x}%` }} />)}
-        </span>
-        <span className="mt-auto flex items-center justify-between border-t border-[#eef0f3] px-2 py-1 text-[6.5px] text-[#6b7280]">
-          <span>{s.total} obligation{s.total === 1 ? "" : "s"}</span>
-          <span className="font-mono">…{c.id.slice(-5)}</span>
-        </span>
-      </span>
-      <span className="mt-1.5 flex items-center justify-center gap-1 text-[11px] text-ink-3 group-hover:text-brand">
-        <Icon name="external" size={11} />Open in Zoho
-      </span>
-    </a>
+      </a>
+      <div className="mt-1.5 flex flex-col items-center gap-0.5 text-[11px]">
+        <a href={`/clients/contracts/${c.slug}`} className="inline-flex items-center gap-1 font-medium text-brand hover:underline"><Icon name="layers" size={11} />Contract map</a>
+        <a href={contractUrl(c)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-ink-3 hover:text-brand"><Icon name="external" size={11} />Open in Zoho</a>
+      </div>
+    </div>
   );
 }
 
