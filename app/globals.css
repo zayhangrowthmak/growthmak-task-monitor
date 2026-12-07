@@ -136,11 +136,12 @@ textarea { min-height: auto; }
 
 /* the "Contract map" button under each contract page on Clients */
 .cmap-btn {
-  @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-brand bg-brand px-2.5 py-1.5 text-[12px] font-semibold text-white shadow-sm;
+  @apply flex w-full min-w-0 items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap rounded-lg border border-brand bg-brand px-2.5 py-1.5 text-[12px] font-semibold text-white shadow-sm;
   transition: background-color 160ms ease, box-shadow 200ms ease, scale 140ms ease;
 }
 .cmap-btn:hover { @apply bg-brand-dark; box-shadow: 0 6px 16px -8px rgb(36 95 174 / 0.7); }
 .cmap-btn:active { scale: 0.97; }
+.cmap-btn.is-sm { gap: 4px; padding: 5px 4px; font-size: 11px; }
 .cmap-btn:focus-visible { outline: 2px solid var(--color-brand, #245fae); outline-offset: 2px; }
 .cmap-btn .cmap-arrow { transition: translate 200ms cubic-bezier(0.16, 1, 0.3, 1); }
 .cmap-btn:hover .cmap-arrow { translate: 3px 0; }

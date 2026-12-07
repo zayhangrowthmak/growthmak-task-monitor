@@ -2,6 +2,7 @@
 // Contract visuals for the Clients page: a small "page" of the contract that opens it in Zoho Contracts,
 // and the list of obligations under it. Read-only.
 import { Icon, type IconName } from "./Icon";
+import { logoFor } from "@/lib/logos";
 import { contractUrl, obligationSummary, parseZohoDate, type Contract, type Obligation } from "@/lib/contracts";
 
 const STATUS_STAMP: Record<string, string> = {
@@ -38,10 +39,10 @@ export function ContractPage({ c, size = "md" }: { c: Contract; size?: "sm" | "m
         </span>
       </a>
       <div className="mt-2.5 flex flex-col items-stretch gap-1">
-        <a href={`/clients/contracts/${c.slug}`} className="cmap-btn group/map">
-          <Icon name="layers" size={13} />
-          <span>Contract map</span>
-          <Icon name="arrowRight" size={12} className="cmap-arrow" />
+        <a href={`/clients/contracts/${c.slug}`} className={`cmap-btn ${size === "sm" ? "is-sm" : ""}`}>
+          <Icon name="layers" size={size === "sm" ? 12 : 13} className="shrink-0" />
+          <span className="truncate">Contract map</span>
+          {size !== "sm" && <Icon name="arrowRight" size={12} className="cmap-arrow shrink-0" />}
         </a>
         <a href={contractUrl(c)} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-1 py-0.5 text-[11px] text-ink-3 transition-colors hover:text-brand"><Icon name="external" size={11} />Open in Zoho</a>
       </div>
@@ -149,6 +150,21 @@ export function NoContract() {
 
 /** Square placeholder for a client's logo (logos come later). */
 export function ClientMark({ name, size = 44 }: { name: string; size?: number }) {
+  const logo = logoFor(name);
+  if (logo)
+    return (
+      <img
+        src={logo}
+        alt=""
+        aria-hidden
+        width={size}
+        height={size}
+        loading="lazy"
+        decoding="async"
+        className="shrink-0 rounded-xl bg-white object-cover ring-1 ring-line"
+        style={{ width: size, height: size }}
+      />
+    );
   const initials = name.replace(/[^A-Za-z0-9 ]/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
   return (
     <span
