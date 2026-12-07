@@ -175,7 +175,7 @@ function TaskDetails({ t, child }: { t: TaskLite; child?: boolean }) {
 }
 
 /* ---------- the map ---------- */
-export default function BranchView({ tree, demo }: { tree: BranchTree; demo: boolean }) {
+export default function BranchView({ tree, demo, header }: { tree: BranchTree; demo: boolean; header?: React.ReactNode }) {
   const { root, orders } = tree;
   const groups = useMemo(() => [{ c: root, order: false }, ...orders.map((c) => ({ c, order: true }))], [root, orders]);
   const allObs = useMemo(() => groups.flatMap((g) => g.c.obligations), [groups]);
@@ -189,6 +189,19 @@ export default function BranchView({ tree, demo }: { tree: BranchTree; demo: boo
   // One card open at a time. A short dwell before opening; moving straight to another card swaps
   // them in the same motion, so the card under the pointer never jumps away from it.
   const [hot, setHotId] = useState<string | null>(null);
+  // The map takes the rest of the screen below it (with a small margin)
+  const [fill, setFill] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const w = wrap.current;
+      if (!w) return;
+      const top = w.getBoundingClientRect().top + window.scrollY;
+      setFill(Math.max(480, window.innerHeight - top - 24));
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
   const hotTimer = useRef<number | undefined>(undefined);
   const onHot = useCallback<HotFn>((id, from) => {
     window.clearTimeout(hotTimer.current);
@@ -379,21 +392,32 @@ export default function BranchView({ tree, demo }: { tree: BranchTree; demo: boo
 
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-ink-2" aria-label="Legend">
-          {([["root", "Contract"], ["order", "Service order"], ["ob", "Obligation"], ["task", "Parent task"], ["child", "Subtask"]] as [Kind, string][]).map(([k, l]) => (
-            <li key={k} className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: COLOR[k] }} />{l}</li>
-          ))}
-        </ul>
-        <div className="flex gap-2">
-          <button type="button" className="btn" onClick={openAll}><Icon name="layers" size={14} />Branch all obligations</button>
-          <button type="button" className="btn" onClick={foldAll}><Icon name="minus" size={14} />Fold all</button>
+      {/* one thin bar: back, title, legend, actions */}
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        {header}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink-2" aria-label="Legend">
+            {([["root", "Contract"], ["order", "Service order"], ["ob", "Obligation"], ["task", "Parent task"], ["child", "Subtask"]] as [Kind, string][]).map(([k, l]) => (
+              <li key={k} className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-[2px]" style={{ background: COLOR[k] }} />{l}</li>
+            ))}
+          </ul>
+          <span
+            className="hidden text-ink-3 sm:inline-flex"
+            title={`Hover a card for its details and links; click it to grow the next branch. Obligations are a read-only copy from Zoho Contracts. Tasks are matched to obligations by name until contracts are mapped to tasks${demo ? "; subtasks shown are sample data in demo mode" : "; subtasks are read live from Zoho Projects"}.`}
+            aria-label="About this map"
+          >
+            <Icon name="help" size={14} />
+          </span>
+          <div className="flex gap-1.5">
+            <button type="button" className="btn !min-h-[30px] !py-1 text-[13px]" onClick={openAll}><Icon name="layers" size={13} />Branch all</button>
+            <button type="button" className="btn !min-h-[30px] !py-1 text-[13px]" onClick={foldAll}><Icon name="minus" size={13} />Fold all</button>
+          </div>
         </div>
       </div>
 
-      <div ref={wrap} className="bmap" role="region" aria-label={`Contract map for ${tree.client}`}>
+      <div ref={wrap} className="bmap" style={fill ? { height: fill } : undefined} role="region" aria-label={`Contract map for ${tree.client}`}>
         <div
-          className="relative m-auto grid w-max items-center gap-x-[76px] gap-y-4"
+          className="relative m-auto grid w-max shrink-0 items-center gap-x-[128px] gap-y-4"
           style={{ gridTemplateColumns: `auto ${hasOrders ? "auto" : "0px"} auto auto auto`, gridAutoRows: "minmax(60px, auto)" }}
         >
           {/* contract */}
@@ -577,9 +601,6 @@ export default function BranchView({ tree, demo }: { tree: BranchTree; demo: boo
           ))}
         </div>
       </div>
-      <p className="mt-2 text-[11px] text-ink-3">
-        Obligations are a read-only copy from Zoho Contracts. Tasks are matched to obligations by name until contracts are mapped to tasks{demo ? "; subtasks shown are sample data in demo mode" : "; subtasks are read live from Zoho Projects"}.
-      </p>
     </div>
   );
 }
