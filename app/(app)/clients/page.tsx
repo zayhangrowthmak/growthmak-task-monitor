@@ -10,6 +10,27 @@ import { MonthPicker } from "@/components/Pickers";
 import { ClientTypeBadge, PctText, StatePill, Empty } from "@/components/ui";
 import { statusWord } from "@/lib/report";
 import { slipLabel } from "@/lib/status";
+import { prisma } from "@/lib/db";
+import { clientOf } from "@/lib/clients";
+import { contractsFor, obligationSummary, unmatchedContracts, CONTRACTS_SNAPSHOT_DATE } from "@/lib/contracts";
+import { ContractBlock, ContractPage, NoContract, ClientMark } from "@/components/Contracts";
+
+const anchor = (name: string) => `client-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+
+/** Contracts linked to a client, with a heading. */
+function ClientContracts({ name }: { name: string }) {
+  const list = contractsFor(name);
+  return (
+    <div className="mt-4">
+      <div className="mb-2 flex items-center gap-2">
+        <span className="chip chip-teal" aria-hidden><Icon name="file" size={15} /></span>
+        <h3 className="text-sm font-semibold">Contract{list.length === 1 ? "" : "s"}</h3>
+        {list.length > 0 && <span className="text-xs text-ink-3">from Zoho Contracts · preview as of {CONTRACTS_SNAPSHOT_DATE}</span>}
+      </div>
+      {list.length ? <div className="grid gap-3 2xl:grid-cols-2">{list.map((c) => <ContractBlock key={c.slug} c={c} />)}</div> : <NoContract />}
+    </div>
+  );
+}
 
 async function clientTrend(name: string, month: string, tasks: FullTask[]) {
   const out: { label: string; value: number | null; d: number }[] = [];
@@ -30,6 +51,21 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
   const clients = await groupByClient(d);
   const trends = new Map<string, Awaited<ReturnType<typeof clientTrend>>>();
   for (const c of clients) trends.set(c.name, await clientTrend(c.name, month, d.tasks));
+  const view = sp.view === "icons" ? "icons" : "cards";
+
+  // Every client we work with (active Zoho projects), not only those with deliverables this month
+  const projects = await prisma.project.findMany({ where: { active: true } });
+  const everyone = new Map<string, { name: string; type: "CLIENT" | "INTERNAL" }>();
+  for (const p of projects) {
+    const c = clientOf({ clientFromTag: null }, p);
+    if (!everyone.has(c.name)) everyone.set(c.name, c);
+  }
+  for (const c of clients) everyone.set(c.name, { name: c.name, type: c.type });
+  const byName = new Map(clients.map((c) => [c.name, c]));
+  const all = [...everyone.values()].sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === "CLIENT" ? -1 : 1));
+  const others = all.filter((c) => !byName.has(c.name));
+  const loose = unmatchedContracts(all.filter((c) => c.type === "CLIENT").map((c) => c.name));
+  const q = (v: string) => `/clients?month=${month}${v === "icons" ? "&view=icons" : ""}`;
 
   return (
     <div>
@@ -38,13 +74,57 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
           <h1 className="text-2xl font-semibold tracking-tight">By client · {label}</h1>
           <p className="text-sm text-ink-2 mt-1">Planned vs completed for the month, what&apos;s waiting on each client, and the deliverable list. Export a client-friendly PDF (no internal ratings) for client calls.</p>
         </div>
-        <MonthPicker months={options.filter((o) => o.value !== ALL)} value={month} />
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex rounded-lg border border-line bg-field p-0.5 text-sm" role="tablist" aria-label="Clients view">
+            <Link href={q("icons")} role="tab" aria-selected={view === "icons"} className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 ${view === "icons" ? "bg-brand-soft font-medium text-brand-dark" : "text-ink-2 hover:bg-plane hover:text-ink"}`}><Icon name="grid" size={14} />Icons</Link>
+            <Link href={q("cards")} role="tab" aria-selected={view === "cards"} className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 ${view === "cards" ? "bg-brand-soft font-medium text-brand-dark" : "text-ink-2 hover:bg-plane hover:text-ink"}`}><Icon name="layers" size={14} />Cards</Link>
+          </div>
+          <MonthPicker months={options.filter((o) => o.value !== ALL)} value={month} />
+        </div>
       </div>
+
+      {view === "icons" ? (
+        <div className="mt-6">
+          <p className="mb-3 text-sm text-ink-2">{all.filter((c) => c.type === "CLIENT").length} clients · tap one to open its card, deliverables and contract.</p>
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(118px,1fr))] gap-2.5">
+            {all.map((c) => {
+              const row = byName.get(c.name);
+              const contracts = contractsFor(c.name);
+              const obl = contracts.reduce((n, k) => n + obligationSummary(k).total, 0);
+              const late = contracts.reduce((n, k) => n + obligationSummary(k).attention, 0);
+              return (
+                <li key={c.name}>
+                  <Link href={`${q("cards")}#${anchor(c.name)}`} className="lift flex h-full flex-col items-center gap-1.5 rounded-xl border border-line bg-surface px-2 py-2.5 text-center hover:border-brand/50">
+                    <ClientMark name={c.name} size={38} />
+                    <span className="line-clamp-2 text-[13px] font-medium leading-tight">{c.name}</span>
+                    <span className="mt-auto flex flex-wrap items-center justify-center gap-1 text-[11px] text-ink-3">
+                      {c.type === "INTERNAL" ? <ClientTypeBadge type="INTERNAL" /> : null}
+                      {row ? <span className="num" title="Delivered this month · deliverables due">{row.metrics.delivery.value === null ? "—" : `${Math.round(row.metrics.delivery.value)}%`} · {row.metrics.planned} due</span> : <span>Nothing due</span>}
+                    </span>
+                    {contracts.length > 0 && (
+                      <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${late ? "bg-crit/10 text-crit" : "bg-brand-soft text-brand-dark"}`} title={`${contracts.length} contract(s), ${obl} obligations${late ? `, ${late} with an overdue task` : ""}`} aria-label={`${contracts.length} contract(s)${late ? `, ${late} obligations with an overdue task` : ""}`}>
+                        <Icon name="file" size={10} />{contracts.length}{late ? <><Icon name="alert" size={10} className="ml-1" />{late}</> : null}
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          {loose.length > 0 && (
+            <div className="mt-8">
+              <h2 className="text-sm font-semibold">Contracts not linked to a client yet <span className="font-normal text-ink-3">· {loose.length}, until contracts are mapped to Zoho projects</span></h2>
+              <div className="mt-3 flex flex-wrap gap-4">{loose.map((c) => <ContractPage key={c.slug} c={c} size="sm" />)}</div>
+            </div>
+          )}
+        </div>
+      ) : (
+      <>
       {!clients.length && <div className="mt-6"><Empty>No planned deliverables in {label}.</Empty></div>}
       {clients.map((c) => (
-        <section key={c.name} id={encodeURIComponent(c.name)} className="mt-6 card p-4">
+        <section key={c.name} id={anchor(c.name)} className="mt-6 card scroll-mt-24 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2"><h2 className="text-lg font-semibold">{c.name}</h2><ClientTypeBadge type={c.type} /></div>
+            <div className="flex items-center gap-3"><ClientMark name={c.name} size={36} /><h2 className="text-lg font-semibold">{c.name}</h2><ClientTypeBadge type={c.type} /></div>
             <div className="flex flex-wrap gap-2">
               <a href={`/api/reports/${month}/client?name=${encodeURIComponent(c.name)}&view=1`} target="_blank" rel="noopener" className="btn"><Icon name="eye" size={15} />View client PDF</a>
               <a href={`/api/reports/${month}/client?name=${encodeURIComponent(c.name)}`} className="btn"><Icon name="download" size={15} />Download</a>
@@ -98,8 +178,34 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
               </tbody>
             </table>
           </div>
+          {c.type === "CLIENT" && <ClientContracts name={c.name} />}
         </section>
       ))}
+      {others.length > 0 && (
+        <>
+          <h2 className="mt-10 text-sm font-semibold uppercase tracking-wide text-ink-3">Other clients · nothing due in {label}</h2>
+          {others.map((c) => (
+            <section key={c.name} id={anchor(c.name)} className="mt-4 card scroll-mt-24 p-4">
+              <div className="flex items-center gap-3"><ClientMark name={c.name} size={36} /><h2 className="text-lg font-semibold">{c.name}</h2><ClientTypeBadge type={c.type} /></div>
+              {c.type === "CLIENT" ? <ClientContracts name={c.name} /> : <p className="mt-2 text-sm text-ink-3">Internal work.</p>}
+            </section>
+          ))}
+        </>
+      )}
+      {loose.length > 0 && (
+        <section id="unlinked-contracts" className="mt-10 card scroll-mt-24 p-4">
+          <div className="flex items-center gap-3">
+            <span className="chip chip-teal" aria-hidden><Icon name="file" size={15} /></span>
+            <div>
+              <h2 className="text-lg font-semibold">Contracts not linked to a client yet</h2>
+              <p className="text-xs text-ink-3">These clients have no Zoho project the dashboard can match yet. They move into their client&apos;s card once contracts are mapped to projects.</p>
+            </div>
+          </div>
+          <div className="mt-4 grid gap-3 2xl:grid-cols-2">{loose.map((c) => <ContractBlock key={c.slug} c={c} />)}</div>
+        </section>
+      )}
+      </>
+      )}
     </div>
   );
 }
