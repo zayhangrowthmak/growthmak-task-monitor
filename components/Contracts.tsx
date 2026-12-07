@@ -37,9 +37,13 @@ export function ContractPage({ c, size = "md" }: { c: Contract; size?: "sm" | "m
           </span>
         </span>
       </a>
-      <div className="mt-1.5 flex flex-col items-center gap-0.5 text-[11px]">
-        <a href={`/clients/contracts/${c.slug}`} className="inline-flex items-center gap-1 font-medium text-brand hover:underline"><Icon name="layers" size={11} />Contract map</a>
-        <a href={contractUrl(c)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-ink-3 hover:text-brand"><Icon name="external" size={11} />Open in Zoho</a>
+      <div className="mt-2.5 flex flex-col items-stretch gap-1">
+        <a href={`/clients/contracts/${c.slug}`} className="cmap-btn group/map">
+          <Icon name="layers" size={13} />
+          <span>Contract map</span>
+          <Icon name="arrowRight" size={12} className="cmap-arrow" />
+        </a>
+        <a href={contractUrl(c)} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-1 py-0.5 text-[11px] text-ink-3 transition-colors hover:text-brand"><Icon name="external" size={11} />Open in Zoho</a>
       </div>
     </div>
   );

@@ -10,11 +10,11 @@ import { Icon, type IconName } from "./Icon";
 type Kind = "root" | "order" | "ob" | "task" | "child";
 const COLOR: Record<Kind, string> = { root: "#3fb27f", order: "#2fa3a3", ob: "#e0973a", task: "#8b7cf6", child: "#3fb8b0" };
 const SLOT: Record<Kind, { w: number; h: number }> = {
-  root: { w: 196, h: 292 },
-  order: { w: 210, h: 132 },
-  ob: { w: 210, h: 60 },
-  task: { w: 214, h: 60 },
-  child: { w: 236, h: 60 },
+  root: { w: 212, h: 300 },
+  order: { w: 236, h: 132 },
+  ob: { w: 268, h: 62 },
+  task: { w: 268, h: 62 },
+  child: { w: 280, h: 62 },
 };
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—");
@@ -25,7 +25,8 @@ type Edge = { id: string; from: string; to: string; kind: Kind; down?: boolean; 
 type Path = Edge & { d: string };
 type SubState = { state: "loading" } | { state: "ok"; items: TaskLite[] } | { state: "error"; message: string };
 
-/* ---------- a card that opens up on hover ---------- */
+/* ---------- a card that opens in place on hover (its details push the cards below down) ---------- */
+type HotFn = (id: string | null, from?: string) => void;
 function Node({
   id,
   kind,
@@ -38,6 +39,8 @@ function Node({
   delay,
   label,
   dashed,
+  hot,
+  onHot,
 }: {
   id: string;
   kind: Kind;
@@ -50,29 +53,39 @@ function Node({
   delay: number;
   label: string;
   dashed?: boolean;
+  hot: boolean;
+  onHot: HotFn;
 }) {
   const s = SLOT[kind];
-  const panelW = kind === "root" ? 340 : kind === "order" ? 330 : 330;
   return (
     <div
       ref={(el) => register(id, el)}
-      className={`bslot breveal ${open ? "is-open" : ""} ${kind === "root" ? "is-root" : ""}`}
-      style={{ width: s.w, height: s.h, ["--w" as string]: `${s.w}px`, ["--h" as string]: `${s.h}px`, ["--c" as string]: COLOR[kind], ["--d" as string]: `${delay}ms` }}
+      className={`bslot breveal ${hot ? "is-hot" : ""} ${open ? "is-open" : ""} ${dashed ? "is-dashed" : ""} ${kind === "root" ? "is-root" : ""}`}
+      style={{ ["--w" as string]: `${s.w}px`, ["--h" as string]: `${s.h}px`, ["--c" as string]: COLOR[kind], ["--d" as string]: `${delay}ms` }}
+      onPointerEnter={(e) => e.pointerType !== "touch" && onHot(id)}
+      onPointerLeave={(e) => e.pointerType !== "touch" && onHot(null, id)}
+      onFocus={(e) => (e.target as HTMLElement).matches(":focus-visible") && onHot(id)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as globalThis.Node | null) && onHot(null, id)}
     >
-      <div className="bsurf" style={{ width: Math.max(panelW, s.w) }}>
-        <div className="bdetails" style={{ paddingTop: kind === "root" ? s.h : 14 }}>{details}</div>
+      <div className="bcard">
+        <button
+          type="button"
+          className="bface"
+          onClick={onToggle}
+          aria-expanded={onToggle ? Boolean(open) : undefined}
+          aria-label={label}
+          disabled={!onToggle}
+          title={title}
+        >
+          {face ?? <span className="line-clamp-2 text-[13px] font-medium leading-snug">{title}</span>}
+          {onToggle && <span className="bchev" aria-hidden><Icon name="arrowRight" size={12} /></span>}
+        </button>
+        <div className="bmore">
+          <div inert={!hot}>
+            <div className="bmore-in">{details}</div>
+          </div>
+        </div>
       </div>
-      <button
-        type="button"
-        className={`bface ${dashed ? "is-dashed" : ""}`}
-        onClick={onToggle}
-        aria-expanded={onToggle ? Boolean(open) : undefined}
-        aria-label={label}
-        disabled={!onToggle}
-      >
-        {face ?? <span className="line-clamp-2 text-[13px] font-medium leading-snug">{title}</span>}
-        {onToggle && <span className="bchev" aria-hidden><Icon name="arrowRight" size={13} /></span>}
-      </button>
     </div>
   );
 }
@@ -108,7 +121,7 @@ function Hint({ children }: { children: React.ReactNode }) {
 function ContractDetails({ c, kind }: { c: BranchContract; kind: "root" | "order" }) {
   const done = c.obligations.filter((o) => o.status === "COMPLETED").length;
   return (
-    <div className="space-y-1.5 px-4 pb-4">
+    <div className="space-y-1.5 px-4 pb-4 pt-3">
       <div className="text-[15px] font-semibold leading-snug text-white">{c.title}</div>
       <div className="mb-2 flex flex-wrap gap-1.5"><StatusPill s={c.status === "DRAFT COMPLETED" ? "Draft ready" : c.status} /><span className="bpill is-soft">{c.type}</span></div>
       <Row icon="building" k="Counterparty" v={c.counterparty} />
@@ -125,8 +138,7 @@ function ContractDetails({ c, kind }: { c: BranchContract; kind: "root" | "order
 
 function ObligationDetails({ o }: { o: BranchObligation }) {
   return (
-    <div className="space-y-1.5 px-4 pb-4">
-      <div className="text-[15px] font-semibold leading-snug text-white">{o.title}</div>
+    <div className="space-y-1.5 px-4 pb-4 pt-3">
       <div className="mb-2 flex flex-wrap gap-1.5"><StatusPill s={o.status} />{o.overdueTask && <span className="bpill is-bad">Overdue task</span>}</div>
       <Row icon="layers" k="Type" v={o.category} />
       <Row icon={o.recurrence === "Recurring" ? "refresh" : "diamond"} k="Repeats" v={`${o.recurrence}${o.dueNo ? ` · ${o.dueNo.replace("DUE ", "due ")}` : ""}`} />
@@ -142,8 +154,7 @@ function ObligationDetails({ o }: { o: BranchObligation }) {
 
 function TaskDetails({ t, child }: { t: TaskLite; child?: boolean }) {
   return (
-    <div className="space-y-1.5 px-4 pb-4">
-      <div className="text-[15px] font-semibold leading-snug text-white">{t.name}</div>
+    <div className="space-y-1.5 px-4 pb-4 pt-3">
       <div className="mb-2 flex flex-wrap items-center gap-1.5">
         <StatusPill s={t.status} closed={t.closed} />
         {t.key && <span className="font-mono text-[11px] text-white/50">{t.key}</span>}
@@ -175,12 +186,27 @@ export default function BranchView({ tree, demo }: { tree: BranchTree; demo: boo
   const [paths, setPaths] = useState<Path[]>([]);
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [fresh, setFresh] = useState<Set<string>>(new Set()); // edges added by a click (get a light pulse)
+  // One card open at a time. A short dwell before opening; moving straight to another card swaps
+  // them in the same motion, so the card under the pointer never jumps away from it.
+  const [hot, setHotId] = useState<string | null>(null);
+  const hotTimer = useRef<number | undefined>(undefined);
+  const onHot = useCallback<HotFn>((id, from) => {
+    window.clearTimeout(hotTimer.current);
+    if (id) hotTimer.current = window.setTimeout(() => setHotId(id), 140);
+    else hotTimer.current = window.setTimeout(() => setHotId((h) => (h === from ? null : h)), 260);
+  }, []);
+  useEffect(() => () => window.clearTimeout(hotTimer.current), []);
 
   const wrap = useRef<HTMLDivElement>(null);
   const els = useRef(new Map<string, HTMLElement>());
+  const ro = useRef<ResizeObserver | null>(null);
   const register = useCallback((id: string, el: HTMLElement | null) => {
-    if (el) els.current.set(id, el);
-    else els.current.delete(id);
+    const prev = els.current.get(id);
+    if (prev && prev !== el) ro.current?.unobserve(prev);
+    if (el) {
+      els.current.set(id, el);
+      ro.current?.observe(el);
+    } else els.current.delete(id);
   }, []);
 
   // Entrance timings: the contract first, then its branches one after another (capped)
@@ -228,14 +254,16 @@ export default function BranchView({ tree, demo }: { tree: BranchTree; demo: boo
       const a = els.current.get(e.from);
       const b = els.current.get(e.to);
       if (!a || !b) continue;
-      const ra = a.getBoundingClientRect();
-      const rb = b.getBoundingClientRect();
+      // Lines attach to a card's face, so they stay put while its details open below it
+      const face = (el: HTMLElement) => (el.querySelector(".bface") as HTMLElement | null) ?? el;
+      const ra = (e.down ? a : face(a)).getBoundingClientRect();
+      const rb = face(b).getBoundingClientRect();
       const tx = rb.left - o.left + w.scrollLeft - 6;
       const ty = rb.top + rb.height / 2 - o.top + w.scrollTop;
       let d: string;
       if (e.down) {
         const sx = ra.left + ra.width / 2 - o.left + w.scrollLeft;
-        const sy = ra.bottom - o.top + w.scrollTop;
+        const sy = face(a).getBoundingClientRect().bottom - o.top + w.scrollTop;
         d = `M ${sx} ${sy} C ${sx} ${ty}, ${sx + (tx - sx) * 0.25} ${ty}, ${tx} ${ty}`;
       } else {
         const sx = ra.right - o.left + w.scrollLeft;
@@ -253,12 +281,20 @@ export default function BranchView({ tree, demo }: { tree: BranchTree; demo: boo
   useEffect(() => {
     const w = wrap.current;
     if (!w) return;
-    const ro = new ResizeObserver(() => measure());
-    ro.observe(w);
-    if (w.firstElementChild) ro.observe(w.firstElementChild);
+    let raf = 0;
+    const obs = new ResizeObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(measure);
+    });
+    ro.current = obs;
+    obs.observe(w);
+    if (w.firstElementChild) obs.observe(w.firstElementChild);
+    els.current.forEach((el) => obs.observe(el));
     window.addEventListener("resize", measure);
     return () => {
-      ro.disconnect();
+      cancelAnimationFrame(raf);
+      obs.disconnect();
+      ro.current = null;
       window.removeEventListener("resize", measure);
     };
   }, [measure]);
@@ -357,12 +393,12 @@ export default function BranchView({ tree, demo }: { tree: BranchTree; demo: boo
 
       <div ref={wrap} className="bmap" role="region" aria-label={`Contract map for ${tree.client}`}>
         <div
-          className="relative grid w-max items-center gap-x-[88px] gap-y-4"
+          className="relative m-auto grid w-max items-center gap-x-[76px] gap-y-4"
           style={{ gridTemplateColumns: `auto ${hasOrders ? "auto" : "0px"} auto auto auto`, gridAutoRows: "minmax(60px, auto)" }}
         >
           {/* contract */}
           <div style={{ gridColumn: 1, gridRow: `${span(0).start} / ${span(0).end}` }} className="self-center">
-            <Node
+            <Node hot={hot === "root"} onHot={onHot}
               id="root"
               kind="root"
               title={root.title}
@@ -394,7 +430,7 @@ export default function BranchView({ tree, demo }: { tree: BranchTree; demo: boo
             const sp = span(k + 1);
             return (
               <div key={c.slug} style={{ gridColumn: 2, gridRow: `${sp.start} / ${sp.end}` }} className="self-center">
-                <Node
+                <Node hot={hot === `order:${c.slug}`} onHot={onHot}
                   id={`order:${c.slug}`}
                   kind="order"
                   title={c.title}
@@ -424,7 +460,7 @@ export default function BranchView({ tree, demo }: { tree: BranchTree; demo: boo
             return (
               <div key={o.id} style={{ display: "contents" }}>
                 <div style={{ gridColumn: 3, gridRow: i + 1 }} className="self-center">
-                  <Node
+                  <Node hot={hot === `ob:${o.id}`} onHot={onHot}
                     id={`ob:${o.id}`}
                     kind="ob"
                     title={o.title}
@@ -445,7 +481,7 @@ export default function BranchView({ tree, demo }: { tree: BranchTree; demo: boo
                 {obOpen && (
                   <div style={{ gridColumn: 4, gridRow: i + 1 }} className="self-center">
                     {o.task ? (
-                      <Node
+                      <Node hot={hot === `task:${o.id}`} onHot={onHot}
                         id={`task:${o.id}`}
                         kind="task"
                         title={o.task.name}
@@ -463,7 +499,7 @@ export default function BranchView({ tree, demo }: { tree: BranchTree; demo: boo
                         details={<TaskDetails t={o.task} />}
                       />
                     ) : (
-                      <Node
+                      <Node hot={hot === `task:${o.id}`} onHot={onHot}
                         id={`task:${o.id}`}
                         kind="task"
                         title="No task linked yet"
@@ -473,7 +509,7 @@ export default function BranchView({ tree, demo }: { tree: BranchTree; demo: boo
                         label="No Zoho task linked to this obligation yet."
                         face={<span className="text-left text-[12px] text-white/55">No task linked yet</span>}
                         details={
-                          <div className="px-4 pb-4 text-[12px] leading-relaxed text-white/70">
+                          <div className="px-4 pb-4 pt-3 text-[12px] leading-relaxed text-white/70">
                             No Zoho task matches “{o.title}” yet. Once contracts are mapped to tasks, the task appears here.
                           </div>
                         }
@@ -488,12 +524,12 @@ export default function BranchView({ tree, demo }: { tree: BranchTree; demo: boo
                         <div key={k} ref={(el) => register(`child:${o.id}:${k}`, el)} className="bskel breveal" style={{ width: SLOT.child.w, height: SLOT.child.h, ["--d" as string]: `${200 + n * 60}ms` }} aria-hidden />
                       ))
                     ) : st.state === "error" ? (
-                      <Node id={`child:${o.id}:msg`} kind="child" title="Couldn't load subtasks" register={register} delay={200} dashed label="Couldn't load subtasks from Zoho" face={<span className="text-[12px] text-white/60">Couldn&apos;t load subtasks</span>} details={<div className="px-4 pb-4 text-[12px] text-white/70">{st.message} <button type="button" className="ml-1 underline" onClick={() => void loadSubs(o.task!.id)}>Try again</button></div>} />
+                      <Node hot={hot === `child:${o.id}:msg`} onHot={onHot} id={`child:${o.id}:msg`} kind="child" title="Couldn't load subtasks" register={register} delay={200} dashed label="Couldn't load subtasks from Zoho" face={<span className="text-[12px] text-white/60">Couldn&apos;t load subtasks</span>} details={<div className="px-4 pb-4 pt-3 text-[12px] text-white/70">{st.message} <button type="button" className="ml-1 underline" onClick={() => void loadSubs(o.task!.id)}>Try again</button></div>} />
                     ) : !st.items.length ? (
-                      <Node id={`child:${o.id}:msg`} kind="child" title="No subtasks" register={register} delay={200} dashed label="This task has no subtasks in Zoho" face={<span className="text-[12px] text-white/55">No subtasks in Zoho</span>} details={<div className="px-4 pb-4 text-[12px] text-white/70">This task has no subtasks in Zoho Projects.</div>} />
+                      <Node hot={hot === `child:${o.id}:msg`} onHot={onHot} id={`child:${o.id}:msg`} kind="child" title="No subtasks" register={register} delay={200} dashed label="This task has no subtasks in Zoho" face={<span className="text-[12px] text-white/55">No subtasks in Zoho</span>} details={<div className="px-4 pb-4 pt-3 text-[12px] text-white/70">This task has no subtasks in Zoho Projects.</div>} />
                     ) : (
                       st.items.map((c, n) => (
-                        <Node
+                        <Node hot={hot === `child:${o.id}:${c.id}`} onHot={onHot}
                           key={c.id}
                           id={`child:${o.id}:${c.id}`}
                           kind="child"

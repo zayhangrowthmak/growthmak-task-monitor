@@ -171,9 +171,38 @@ export async function subtasksOf(taskId: string): Promise<TaskLite[]> {
     }));
   } else {
     const portal = await resolvePortalId();
-    const json = await zget<any>(`/api/v3/portal/${portal}/projects/${t.projectId}/tasks/${t.id}/subtasks`, { page: 1, per_page: 100 });
-    const rows = json?.tasks ?? json?.subtasks ?? listFrom(json, "tasks");
-    out = (Array.isArray(rows) ? rows : []).map((r: any) => liteFromNorm(normalizeTask(r, t.projectId, config.zoho.portalName)));
+    // Read-only. The v3 endpoint first; the older REST endpoint if v3 refuses (some portals differ).
+    let rows: any[] = [];
+    let firstErr: unknown = null;
+    for (const [path, params] of [
+      [`/api/v3/portal/${portal}/projects/${t.projectId}/tasks/${t.id}/subtasks`, { page: 1, per_page: 100 }],
+      [`/restapi/portal/${portal}/projects/${t.projectId}/tasks/${t.id}/subtasks/`, { index: 1, range: 100 }],
+    ] as [string, Record<string, number>][]) {
+      try {
+        const json = await zget<any>(path, params);
+        const r = json?.tasks ?? json?.subtasks ?? listFrom(json, "tasks");
+        rows = Array.isArray(r) ? r : [];
+        firstErr = null;
+        break;
+      } catch (e) {
+        const msg = String((e as Error)?.message ?? e);
+        // Zoho answers "no subtasks" with an error on some portals: that is simply an empty list
+        if (/\b(404|204)\b|no (sub)?tasks|not found/i.test(msg) && !/invalid oauth|scope/i.test(msg)) { rows = []; firstErr = null; break; }
+        firstErr ??= e;
+      }
+    }
+    if (firstErr) throw firstErr;
+    out = rows.map((r: any) => {
+      try {
+        return liteFromNorm(normalizeTask(r, t.projectId, config.zoho.portalName));
+      } catch {
+        return {
+          id: String(r.id ?? r.id_string ?? r.key), key: r.prefix ?? r.key ?? null, name: String(r.name ?? "Subtask"), description: r.description ?? null,
+          status: r.status?.name ?? "Open", closed: Boolean(r.status?.is_closed_type ?? r.completed), owners: [], assignees: [],
+          start: null, due: null, pct: Number(r.percent_complete ?? 0) || 0, url: r.link?.web?.url ?? null,
+        } satisfies TaskLite;
+      }
+    });
   }
   cache.set(taskId, { at: Date.now(), v: out });
   if (cache.size > 300) cache.delete(cache.keys().next().value!);

@@ -12,7 +12,15 @@ export async function GET(_req: Request, { params }: { params: Promise<{ taskId:
   try {
     return NextResponse.json({ subtasks: await subtasksOf(taskId) }, { headers: { "Cache-Control": "private, max-age=60" } });
   } catch (e: any) {
-    console.error("[branch] subtasks", taskId, String(e?.message ?? e).slice(0, 200));
-    return NextResponse.json({ error: "Couldn't read subtasks from Zoho right now." }, { status: 502 });
+    const msg = String(e?.message ?? e);
+    console.error("[branch] subtasks", taskId, msg.slice(0, 300));
+    // Admins only: say what Zoho answered (status and a short reason), without tokens or URLs
+    const code = msg.match(/→ (\d{3})/)?.[1];
+    const reason = (msg.match(/"message"\s*:\s*"([^"]{1,120})"/)?.[1] ?? msg.match(/: (.{1,120})$/)?.[1] ?? "").replace(/oauthtoken\S*/gi, "");
+    const zohoNotConnected = /refresh token|not connected|no zoho/i.test(msg);
+    return NextResponse.json(
+      { error: zohoNotConnected ? "Zoho isn't connected, so subtasks can't be read." : `Zoho didn't return the subtasks${code ? ` (${code})` : ""}${reason ? `: ${reason}` : "."}` },
+      { status: 502 }
+    );
   }
 }
