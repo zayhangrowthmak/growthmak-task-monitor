@@ -61,6 +61,23 @@ export async function zget<T = any>(path: string, params: Record<string, string 
   return (text ? JSON.parse(text) : {}) as T;
 }
 
+/** GET from Zoho Contracts. Read-only: the dashboard never writes to Zoho Contracts. */
+export async function cget<T = any>(path: string, params: Record<string, string | number> = {}): Promise<T> {
+  await throttle();
+  const url = new URL(`${config.zoho.contractsApi}/${path.replace(/^\//, "")}`);
+  url.searchParams.set("orgname", config.zoho.contractsOrg);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
+  const res = await fetch(url, { headers: { Authorization: `Zoho-oauthtoken ${await accessToken()}` } });
+  if (res.status === 204) return {} as T;
+  if (res.status === 429) {
+    await new Promise((r) => setTimeout(r, 60_000));
+    return cget<T>(path, params);
+  }
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Zoho Contracts GET ${path} → ${res.status}: ${text.slice(0, 300)}`);
+  return (text ? JSON.parse(text) : {}) as T;
+}
+
 /** POST / PATCH to Zoho (only used for approved changes). */
 export async function zsend<T = any>(method: "POST" | "PATCH", path: string, body: unknown): Promise<T> {
   await throttle();

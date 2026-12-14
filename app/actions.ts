@@ -67,6 +67,7 @@ export async function setUserActive(form: FormData) {
 
 export async function syncNow() {
   await requireAdmin();
+  await setState("contracts.last_try", "0"); // a manual sync also re-reads Zoho Contracts
   fullSync().catch((e) => console.error("[sync] manual sync failed", e));
   await new Promise((r) => setTimeout(r, 1500));
   revalidatePath("/settings");

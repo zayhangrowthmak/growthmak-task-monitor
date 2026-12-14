@@ -29,8 +29,12 @@ export const config = {
     refreshToken: process.env.ZOHO_REFRESH_TOKEN ?? "",
     syncScopes:
       process.env.ZOHO_SYNC_SCOPES ??
-      "ZohoProjects.portals.READ,ZohoProjects.projects.READ,ZohoProjects.tasks.READ,ZohoProjects.tasks.UPDATE,ZohoProjects.tasks.CREATE,ZohoProjects.users.READ,ZohoProjects.timesheets.READ",
+      "ZohoProjects.portals.READ,ZohoProjects.projects.READ,ZohoProjects.tasks.READ,ZohoProjects.tasks.UPDATE,ZohoProjects.tasks.CREATE,ZohoProjects.users.READ,ZohoProjects.timesheets.READ,contracts.contracts.READ",
     loginScopes: process.env.ZOHO_LOGIN_SCOPES ?? "AaaServer.profile.Read",
+    // Zoho Contracts (read-only): contracts and obligations for the Clients page and contract maps
+    contractsApi: (process.env.ZOHO_CONTRACTS_API ?? "https://contracts.zoho.in/api/v1").replace(/\/$/, ""),
+    contractsWeb: (process.env.ZOHO_CONTRACTS_WEB ?? "https://contracts.zoho.in").replace(/\/$/, ""),
+    contractsOrg: process.env.ZOHO_CONTRACTS_ORG ?? "growthmak",
     webhookSecret: process.env.ZOHO_WEBHOOK_SECRET ?? "",
     // Project custom-field labels to read the client name/type from (case-insensitive)
     clientFieldLabels: list(process.env.ZOHO_CLIENT_FIELD_LABELS || "Client,Client Name"),

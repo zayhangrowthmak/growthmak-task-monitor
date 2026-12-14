@@ -142,8 +142,42 @@ model Project {
   clientTypeOverride ClientType?
   url           String?
   raw           Json?
+  // "Contract & CRM Link" custom fields on the project in Zoho Projects (read-only copy).
+  // contractId is the mapping key: it ties this project to its Service Agreement in Zoho Contracts.
+  contractId    String?
+  contractLink  String?
+  contractName  String?
+  contractStart DateTime?
+  contractEnd   DateTime?
+  crmDealLink   String?
   updatedAt     DateTime   @updatedAt
   tasks         Task[]
+
+  @@index([contractId])
+}
+
+/// A read-only copy of a contract in Zoho Contracts, with its obligations. Never written back.
+model Contract {
+  apiName          String    @id // Zoho Contracts' slug, used in links and API paths
+  contractId       String? // the numeric Contract ID: the key that maps a contract to a project
+  name             String
+  typeApi          String? // service-agreement-2, order-form…
+  typeName         String?
+  status           String // ACTIVE, DRAFT, EXPIRED…
+  counterparty     String?
+  ownerName        String?
+  ownerEmail       String?
+  createdOn        DateTime?
+  endsOn           DateTime?
+  amount           String?
+  masterApiName    String? // a Service Order's Service Agreement
+  masterContractId String?
+  obligations      Json // normalised obligations (see lib/contractSync.ts)
+  modifiedAt       String? // Zoho's modifiedTime, to skip unchanged contracts
+  removedAt        DateTime? // no longer listed in Zoho Contracts
+  syncedAt         DateTime  @updatedAt
+
+  @@index([contractId])
 }
 
 model Task {

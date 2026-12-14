@@ -4,6 +4,7 @@ import { prisma, getState, setState } from "../db";
 import { config } from "../config";
 import { bucketFor, blockedTypeFor } from "../status";
 import { zgetAll, zget, resolvePortalId, listFrom } from "./client";
+import { contractFieldsOf, hasContractFields } from "./contractFields";
 import { normalizeProject, normalizeTask, type NormPerson, type NormTask } from "./normalize";
 import { refreshConfidence } from "../jobs/confidence";
 import { acquireLock, releaseLock } from "../lock";
@@ -119,6 +120,7 @@ export async function fullSync(): Promise<string> {
         zohoClientType: p.clientType ?? null,
         url: p.url ?? `${config.zoho.webBase}/portal/${config.zoho.portalName}#zp/projects/${p.id}`,
         raw: rp as Prisma.InputJsonValue,
+        ...(hasContractFields(contractFieldsOf(rp)) ? contractFieldsOf(rp) : {}),
       };
       await prisma.project.upsert({ where: { id: p.id }, create: { id: p.id, ...pdata }, update: pdata });
       if (p.owner) await upsertPerson(p.owner);
@@ -164,7 +166,32 @@ export async function fullSync(): Promise<string> {
     } catch (e) {
       console.error("[sync] archived projects", String((e as any)?.message ?? e).slice(0, 200));
     }
-    const detail = `${projectCount} active projects (of ${rawProjects.length} in Zoho), ${taskCount} tasks, ${scored.alerts} alerts`;
+    // The "Contract & CRM Link" fields (Contract ID etc.). The older REST list carries every custom
+    // field, so read it too (read-only) and keep whatever it has.
+    let mapped = 0;
+    for (const status of ["active", "archived"]) {
+      try {
+        for (let index = 1; index < 2000; index += 100) {
+          const json = await zget<any>(`/restapi/portal/${portal}/projects/`, { status, index, range: 100 });
+          const items: any[] = listFrom(json, "projects");
+          for (const rp of items) {
+            const f = contractFieldsOf(rp);
+            if (!hasContractFields(f)) continue;
+            const id = String(rp.id_string ?? rp.id);
+            const r = await prisma.project.updateMany({ where: { id }, data: f });
+            mapped += r.count;
+          }
+          if (items.length < 100) break;
+        }
+      } catch (e) {
+        console.error("[sync] project contract fields", status, String((e as any)?.message ?? e).slice(0, 200));
+      }
+    }
+    // Contracts and obligations from Zoho Contracts (read-only; at most every 30 minutes)
+    const { syncContracts } = await import("../contractSync");
+    const contracts = await syncContracts().catch((e) => `contracts: ${String(e?.message ?? e).slice(0, 120)}`);
+
+    const detail = `${projectCount} active projects (of ${rawProjects.length} in Zoho), ${taskCount} tasks, ${scored.alerts} alerts, ${mapped} projects with a Contract ID, ${contracts}`;
     await prisma.syncLog.update({ where: { id: log.id }, data: { ok: true, finishedAt: new Date(), detail } });
     await setState("sync.last_ok", new Date().toISOString());
     return detail;

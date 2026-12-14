@@ -10,7 +10,7 @@
     "db:seed-demo": "tsx scripts/seed-demo.ts",
     "zoho:discover": "tsx scripts/zoho-discover.ts",
     "zoho:sync": "tsx scripts/zoho-sync.ts",
-    "test": "tsx --test lib/confidence.test.ts && tsx test/run-e2e.mts",
+    "test": "tsx --test lib/confidence.test.ts lib/contracts.test.ts && tsx test/run-e2e.mts",
     "test:unit": "tsx --test lib/confidence.test.ts",
     "test:e2e": "tsx test/run-e2e.mts",
     "check": "tsx scripts/check-connections.ts"

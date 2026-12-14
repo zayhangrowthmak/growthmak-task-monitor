@@ -146,8 +146,15 @@ function ObligationDetails({ o }: { o: BranchObligation }) {
       <Row icon="user" k="Owner" v={o.owner} />
       <Row icon="flag" k="Priority" v={o.priority} />
       {o.desc && <p className="pt-1 text-[12px] leading-relaxed text-white/75">{o.desc}</p>}
+      {o.task && (
+        <Row
+          icon="layers"
+          k="Task"
+          v={o.linkedBy === "tag" ? (o.monthly > 1 ? `Linked by its tag · ${o.monthly} monthly tasks, latest shown` : "Linked by its tag") : "Matched by name (older task)"}
+        />
+      )}
       <div className="pt-2"><Out href={o.zohoUrl}>Open obligation in Zoho Contracts</Out></div>
-      <Hint>Click the card to branch to its task.</Hint>
+      <Hint>{o.task ? "Click the card to branch to its task." : "No task in Zoho Projects for this obligation yet."}</Hint>
     </div>
   );
 }
@@ -403,7 +410,7 @@ export default function BranchView({ tree, demo, header }: { tree: BranchTree; d
           </ul>
           <span
             className="hidden text-ink-3 sm:inline-flex"
-            title={`Hover a card for its details and links; click it to grow the next branch. Obligations are a read-only copy from Zoho Contracts. Tasks are matched to obligations by name until contracts are mapped to tasks${demo ? "; subtasks shown are sample data in demo mode" : "; subtasks are read live from Zoho Projects"}.`}
+            title={`Hover a card for its details and links; click it to grow the next branch. Obligations are a read-only copy from Zoho Contracts. The contract maps to its project by Contract ID, and each obligation to the task tagged with it (older untagged tasks by name)${demo ? "; subtasks shown are sample data in demo mode" : "; subtasks are read live from Zoho Projects"}.`}
             aria-label="About this map"
           >
             <Icon name="help" size={14} />
@@ -534,7 +541,7 @@ export default function BranchView({ tree, demo, header }: { tree: BranchTree; d
                         face={<span className="text-left text-[12px] text-white/55">No task linked yet</span>}
                         details={
                           <div className="px-4 pb-4 pt-3 text-[12px] leading-relaxed text-white/70">
-                            No Zoho task matches “{o.title}” yet. Once contracts are mapped to tasks, the task appears here.
+                            No task in the client&apos;s Zoho project carries this obligation yet. When the obligation sync creates it (tagged with this obligation), it appears here after the next sync.
                           </div>
                         }
                       />

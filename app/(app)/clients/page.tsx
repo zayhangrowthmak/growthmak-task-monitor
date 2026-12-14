@@ -12,20 +12,21 @@ import { statusWord } from "@/lib/report";
 import { slipLabel } from "@/lib/status";
 import { prisma } from "@/lib/db";
 import { clientOf } from "@/lib/clients";
-import { contractsFor, obligationSummary, unmatchedContracts, CONTRACTS_SNAPSHOT_DATE } from "@/lib/contracts";
+import { obligationSummary } from "@/lib/contracts";
+import { contractBook, contractsOfClient, unlinkedContracts, type ContractBook } from "@/lib/contractStore";
 import { ContractBlock, ContractPage, NoContract, ClientMark } from "@/components/Contracts";
 
 const anchor = (name: string) => `client-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
 
 /** Contracts linked to a client, with a heading. */
-function ClientContracts({ name }: { name: string }) {
-  const list = contractsFor(name);
+function ClientContracts({ name, book }: { name: string; book: ContractBook }) {
+  const list = contractsOfClient(book, name);
   return (
     <div className="mt-4">
       <div className="mb-2 flex items-center gap-2">
         <span className="chip chip-teal" aria-hidden><Icon name="file" size={15} /></span>
         <h3 className="text-sm font-semibold">Contract{list.length === 1 ? "" : "s"}</h3>
-        {list.length > 0 && <span className="text-xs text-ink-3">from Zoho Contracts · preview as of {CONTRACTS_SNAPSHOT_DATE}</span>}
+        {list.length > 0 && <span className="text-xs text-ink-3">from Zoho Contracts · {book.source === "zoho" ? `read ${book.asOf}` : `saved copy of ${book.asOf}`}</span>}
       </div>
       {list.length ? <div className="grid gap-3 2xl:grid-cols-2">{list.map((c) => <ContractBlock key={c.slug} c={c} />)}</div> : <NoContract />}
     </div>
@@ -133,7 +134,8 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
   if (d && view === "cards") for (const c of clients) trends.set(c.name, await clientTrend(c.name, month, d.tasks));
   const byName = new Map(clients.map((c) => [c.name, c]));
   const others = listed.filter((c) => !byName.has(c.name));
-  const loose = unmatchedContracts(directory.filter((c) => c.type === "CLIENT").map((c) => c.name));
+  const book = await contractBook();
+  const loose = unlinkedContracts(book);
 
   const link = (o: { view?: string; show?: string }) => {
     const p = new URLSearchParams();
@@ -178,7 +180,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(118px,1fr))] gap-2.5">
             {listed.map((c) => {
               const row = byName.get(c.name);
-              const contracts = c.type === "CLIENT" ? contractsFor(c.name) : [];
+              const contracts = c.type === "CLIENT" ? contractsOfClient(book, c.name) : [];
               const obl = contracts.reduce((n, k) => n + obligationSummary(k).total, 0);
               const late = contracts.reduce((n, k) => n + obligationSummary(k).attention, 0);
               return (
@@ -215,7 +217,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
           </ul>
           {loose.length > 0 && show !== "inactive" && (
             <div className="mt-8">
-              <h2 className="text-sm font-semibold">Contracts not linked to a client yet <span className="font-normal text-ink-3">· {loose.length}, until contracts are mapped to Zoho projects</span></h2>
+              <h2 className="text-sm font-semibold">Contracts not linked to a client yet <span className="font-normal text-ink-3">· {loose.length}, no Zoho project carries their Contract ID yet</span></h2>
               <div className="mt-3 flex flex-wrap gap-4">{loose.map((c) => <ContractPage key={c.slug} c={c} size="sm" />)}</div>
             </div>
           )}
@@ -247,7 +249,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
                   <div className="h-full shrink-0 bg-crit/70" style={{ width: `${(c.overdue / c.total) * 100}%` }} />
                 </div>
               )}
-              {c.type === "CLIENT" && <ClientContracts name={c.name} />}
+              {c.type === "CLIENT" && <ClientContracts name={c.name} book={book} />}
             </section>
           ))}
         </>
@@ -313,7 +315,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
               </tbody>
             </table>
           </div>
-          {c.type === "CLIENT" && <ClientContracts name={c.name} />}
+          {c.type === "CLIENT" && <ClientContracts name={c.name} book={book} />}
         </section>
       ))}
       {others.length > 0 && (
@@ -322,7 +324,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
           {others.map((c) => (
             <section key={c.name} id={anchor(c.name)} className="mt-4 card scroll-mt-24 p-4">
               <div className="flex flex-wrap items-center gap-3"><ClientMark name={c.name} size={36} /><h2 className="text-lg font-semibold">{c.name}</h2><ClientTypeBadge type={c.type} /><ActivePill active={c.active} /><span className="text-xs text-ink-3 num">{c.open} open · {c.done} done all time</span></div>
-              {c.type === "CLIENT" ? <ClientContracts name={c.name} /> : <p className="mt-2 text-sm text-ink-3">Internal work.</p>}
+              {c.type === "CLIENT" ? <ClientContracts name={c.name} book={book} /> : <p className="mt-2 text-sm text-ink-3">Internal work.</p>}
             </section>
           ))}
         </>
@@ -336,7 +338,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
             <span className="chip chip-teal" aria-hidden><Icon name="file" size={15} /></span>
             <div>
               <h2 className="text-lg font-semibold">Contracts not linked to a client yet</h2>
-              <p className="text-xs text-ink-3">These clients have no Zoho project the dashboard can match yet. They move into their client&apos;s card once contracts are mapped to projects.</p>
+              <p className="text-xs text-ink-3">No project in Zoho Projects carries these Contract IDs yet. Once a project has the Contract ID in its Contract &amp; CRM Link section (Create Project on the deal does this), the contract moves into that client&apos;s card on the next sync.</p>
             </div>
           </div>
           <div className="mt-4 grid gap-3 2xl:grid-cols-2">{loose.map((c) => <ContractBlock key={c.slug} c={c} />)}</div>

@@ -1,10 +1,13 @@
 // Data for the contract branch view: contract → service orders → obligations → parent task → subtasks.
-// Read-only: contracts come from lib/contracts (snapshot of Zoho Contracts); tasks from the dashboard's
-// copy of Zoho Projects; subtasks are read from Zoho Projects on demand.
+// Read-only: contracts come from lib/contractStore (mapped to projects by Contract ID); tasks from the
+// dashboard's copy of Zoho Projects; subtasks are read from Zoho Projects on demand.
+// An obligation's task is the one whose description carries the Flow's tag
+// [OBL:{contract apiName}/{obligation apiName}] (#N for each month of a recurring one); older tasks
+// without a tag are matched by name.
 import { prisma } from "./db";
 import { config } from "./config";
-import { clientOf } from "./clients";
-import { CONTRACTS, contractUrl, type Contract, type Obligation } from "./contracts";
+import { contractUrl, type Obligation } from "./contracts";
+import { contractBook, type MappedContract } from "./contractStore";
 import { normalizeTask, type NormTask } from "./zoho/normalize";
 import { zget, resolvePortalId, listFrom } from "./zoho/client";
 
@@ -22,7 +25,13 @@ export type TaskLite = {
   pct: number;
   url: string | null;
 };
-export type BranchObligation = Obligation & { id: string; zohoUrl: string; task: TaskLite | null };
+export type BranchObligation = Obligation & {
+  id: string;
+  zohoUrl: string;
+  task: TaskLite | null;
+  linkedBy: "tag" | "name" | null; // how the task was found
+  monthly: number; // recurring: how many monthly tasks exist
+};
 export type BranchContract = {
   slug: string;
   id: string;
@@ -36,7 +45,7 @@ export type BranchContract = {
   url: string;
   obligations: BranchObligation[];
 };
-export type BranchTree = { client: string; root: BranchContract; orders: BranchContract[] };
+export type BranchTree = { client: string; root: BranchContract; orders: BranchContract[]; mappedBy: MappedContract["matchedBy"]; source: "zoho" | "snapshot" };
 
 const STOP = new Set(["and", "the", "for", "with", "per", "one", "setup", "set", "up", "of", "to", "a", "an", "in", "on", "month", "campaign", "campaigns", "service", "services"]);
 const words = (s: string) =>
@@ -56,14 +65,14 @@ export function matchScore(obligation: string, task: string) {
   return hit / a.length;
 }
 
-type DbTask = Awaited<ReturnType<typeof tasksFor>>[number];
-async function tasksFor(contract: Contract) {
-  const tasks = await prisma.task.findMany({
-    where: { deleted: false },
+type DbTask = Awaited<ReturnType<typeof tasksIn>>[number];
+async function tasksIn(projectIds: string[]) {
+  if (!projectIds.length) return [];
+  return prisma.task.findMany({
+    where: { deleted: false, projectId: { in: projectIds } },
     include: { project: true, assignees: { include: { user: true } } },
     orderBy: [{ dueDate: "desc" }],
   });
-  return tasks.filter((t) => contract.match.test(clientOf(t, t.project).name) || contract.match.test(t.project.name));
 }
 
 function lite(t: DbTask): TaskLite {
@@ -72,7 +81,7 @@ function lite(t: DbTask): TaskLite {
     id: t.id,
     key: t.key,
     name: t.name,
-    description: t.description,
+    description: t.description?.replace(/\s*\[OBL:[^\]]+\]/gi, "").trim() || null, // the Flow's machine tag isn't for people
     status: t.zohoStatus,
     closed: t.isClosed,
     owners: t.assignees.filter((a) => a.role !== "ASSIGNED").map((a) => a.user.name),
@@ -84,8 +93,15 @@ function lite(t: DbTask): TaskLite {
   };
 }
 
-function toBranch(c: Contract, tasks: DbTask[]): BranchContract {
-  const used = new Set<string>();
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Tasks carrying an obligation's tag, newest month first. */
+export function taggedTasks<T extends { description: string | null; isClosed: boolean }>(tasks: T[], contractApi: string, obligationApi: string): T[] {
+  const re = new RegExp(`\\[OBL:${esc(contractApi)}/${esc(obligationApi)}(?:#(\\d+))?\\]`, "i");
+  const no = (t: T) => Number(t.description?.match(re)?.[1] ?? 0);
+  return tasks.filter((t) => t.description && re.test(t.description)).sort((a, b) => no(b) - no(a) || Number(a.isClosed) - Number(b.isClosed));
+}
+
+function toBranch(c: MappedContract, tasks: DbTask[], used: Set<string>): BranchContract {
   return {
     slug: c.slug,
     id: c.id,
@@ -98,29 +114,47 @@ function toBranch(c: Contract, tasks: DbTask[]): BranchContract {
     amount: c.amount ?? null,
     url: contractUrl(c),
     obligations: c.obligations.map((o, i) => {
+      const apiName = (o as { apiName?: string }).apiName;
+      const tagged = apiName ? taggedTasks(tasks, c.slug, apiName) : [];
+      if (tagged.length) {
+        tagged.forEach((t) => used.add(t.id));
+        return { ...o, id: `${c.slug}#${i}`, zohoUrl: contractUrl(c, "obligations"), task: lite(tagged[0]), linkedBy: "tag" as const, monthly: o.recurrence === "Recurring" ? tagged.length : 0 };
+      }
+      // Older tasks (made before the Flow tagged them): best name match
       let best: DbTask | null = null;
       let bestScore = 0;
       for (const t of tasks) {
-        if (used.has(t.id)) continue;
-        const s = matchScore(o.title, t.name) + (t.isClosed ? 0 : 0.01);
-        if (s > bestScore) [best, bestScore] = [t, s];
+        if (used.has(t.id) || /\[OBL:/i.test(t.description ?? "")) continue;
+        const sc = matchScore(o.title, t.name) + (t.isClosed ? 0 : 0.01);
+        if (sc > bestScore) [best, bestScore] = [t, sc];
       }
       const ok = best && bestScore >= 0.6 ? best : null;
       if (ok) used.add(ok.id);
-      return { ...o, id: `${c.slug}#${i}`, zohoUrl: contractUrl(c, "obligations"), task: ok ? lite(ok) : null };
+      return { ...o, id: `${c.slug}#${i}`, zohoUrl: contractUrl(c, "obligations"), task: ok ? lite(ok) : null, linkedBy: ok ? ("name" as const) : null, monthly: 0 };
     }),
   };
 }
 
 export async function contractTree(slug: string): Promise<BranchTree | null> {
-  const picked = CONTRACTS.find((c) => c.slug === slug);
+  const book = await contractBook();
+  const picked = book.contracts.find((c) => c.slug === slug);
   if (!picked) return null;
-  // The client's contracts: the master agreement is the root, service orders hang off it
-  const family = CONTRACTS.filter((c) => c.match.source === picked.match.source);
-  const root = family.find((c) => /agreement/i.test(c.type)) ?? picked;
-  const orders = family.filter((c) => c !== root);
-  const tasks = await tasksFor(root);
-  return { client: root.counterparty, root: toBranch(root, tasks), orders: orders.map((c) => toBranch(c, tasks)) };
+  // The root is the Service Agreement; its Service Orders hang off it
+  const master = picked.isOrder && picked.masterApiName ? book.contracts.find((c) => c.slug === picked.masterApiName) : null;
+  const sameClient = (c: MappedContract) =>
+    c.slug !== picked.slug && (picked.clientName ? c.clientName === picked.clientName : c.counterparty.toLowerCase() === picked.counterparty.toLowerCase());
+  const family = [picked, ...book.contracts.filter(sameClient)];
+  const root = master ?? (picked.isOrder ? family.find((c) => !c.isOrder) ?? picked : picked);
+  const orders = family.filter((c) => c !== root && c.isOrder && (!c.masterApiName || c.masterApiName === root.slug));
+  const tasks = await tasksIn([...new Set([root, ...orders].flatMap((c) => c.projectIds))]);
+  const used = new Set<string>();
+  return {
+    client: root.clientName ?? root.counterparty,
+    root: toBranch(root, tasks, used),
+    orders: orders.map((c) => toBranch(c, tasks, used)),
+    mappedBy: root.matchedBy,
+    source: book.source,
+  };
 }
 
 // ---- Subtasks (child task cards), read from Zoho on demand and cached for a few minutes ----

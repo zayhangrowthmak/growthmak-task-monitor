@@ -37,6 +37,12 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     getState("zoho.scopes"),
   ]);
   const canWrite = !!zohoScopes && /tasks\.UPDATE/i.test(zohoScopes);
+  const [contractsOk, contractsErr, contractCount, mappedProjects] = await Promise.all([
+    getState("contracts.last_ok"),
+    getState("contracts.last_error"),
+    prisma.contract.count({ where: { removedAt: null } }),
+    prisma.project.count({ where: { contractId: { not: null } } }),
+  ]);
   const projectName = new Map(projects.map((p) => [p.id, p.name]));
   const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const webhookUrl = `${config.appUrl}/api/webhooks/zoho?secret=${config.zoho.webhookSecret ? "••••••" : "<set ZOHO_WEBHOOK_SECRET>"}`;
@@ -64,6 +70,9 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <p className="text-sm text-ink-2">Portal <b>{config.zoho.portalName}</b> on {config.zoho.apiBase.replace("https://", "")}. Full sync every {config.jobs.syncIntervalMin} min, plus instant updates from the webhook.</p>
           <div className="text-xs text-ink-3">Last successful sync: {lastOk ? fmtDateTime(new Date(lastOk)) : "never"}</div>
           <div className={`text-xs ${canWrite ? "text-goodText" : "text-warnText"}`}>{canWrite ? "Can post comments to Zoho" : "Read-only connection: click Reconnect so replies and follow-ups reach Zoho"}</div>
+          <div className={`text-xs ${contractsErr ? "text-warnText" : "text-ink-3"}`}>
+            Zoho Contracts (read-only): {contractsErr ? contractsErr : contractsOk ? `${contractCount} contracts, read ${fmtDateTime(new Date(contractsOk))}` : "not read yet"} · {mappedProjects} project{mappedProjects === 1 ? "" : "s"} with a Contract ID
+          </div>
           <div className="flex flex-wrap gap-2 pt-1">
             {zohoConfigured() ? <a href="/api/auth/login?purpose=connect" className="btn"><Icon name="refresh" size={15} />{connected ? "Reconnect" : "Connect Zoho Projects"}</a> : <span className="text-xs text-crit">Set ZOHO_CLIENT_ID / ZOHO_CLIENT_SECRET first</span>}
             {connected && <form action={syncNow}><button className="btn btn-primary"><Icon name="refresh" size={15} />Sync now</button></form>}

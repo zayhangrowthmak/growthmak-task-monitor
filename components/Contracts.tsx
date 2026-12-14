@@ -42,7 +42,6 @@ export function ContractPage({ c, size = "md" }: { c: Contract; size?: "sm" | "m
         <a href={`/clients/contracts/${c.slug}`} className={`cmap-btn ${size === "sm" ? "is-sm" : ""}`}>
           <Icon name="layers" size={size === "sm" ? 12 : 13} className="shrink-0" />
           <span className="truncate">Contract map</span>
-          {size !== "sm" && <Icon name="arrowRight" size={12} className="cmap-arrow shrink-0" />}
         </a>
         <a href={contractUrl(c)} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-1 py-0.5 text-[11px] text-ink-3 transition-colors hover:text-brand"><Icon name="external" size={11} />Open in Zoho</a>
       </div>
@@ -87,7 +86,7 @@ function ObligationRow({ o, today }: { o: Obligation; today: Date }) {
 }
 
 /** One contract: its small page on the left, what Growthmak owes the client under it on the right. */
-export function ContractBlock({ c, open = false }: { c: Contract; open?: boolean }) {
+export function ContractBlock({ c, open = false }: { c: Contract & { matchedBy?: string | null }; open?: boolean }) {
   const s = obligationSummary(c);
   const today = new Date();
   const pct = (n: number) => (s.total ? (n / s.total) * 100 : 0);
@@ -99,8 +98,13 @@ export function ContractBlock({ c, open = false }: { c: Contract; open?: boolean
           <div className="min-w-0">
             <div className="font-semibold leading-snug">{c.title}</div>
             <div className="mt-0.5 text-xs text-ink-3">
-              {c.counterparty} · {c.type}{c.amount ? ` · ${c.amount}` : ""} · owner {c.owner}
+              {c.counterparty} · {c.type}{c.amount ? ` · ${c.amount}` : ""}{c.owner ? ` · owner ${c.owner}` : ""}
             </div>
+            {c.matchedBy === "name" && (
+              <div className="mt-1 inline-flex items-center gap-1 text-[11px] text-warnText" title="Fill the Contract ID in the project's Contract & CRM Link section in Zoho Projects to link it exactly">
+                <Icon name="alert" size={11} />Linked by name · the project has no Contract ID yet
+              </div>
+            )}
           </div>
           <a href={contractUrl(c, "obligations")} target="_blank" rel="noreferrer" className="btn shrink-0 text-xs">
             Obligations in Zoho<Icon name="external" size={12} />
