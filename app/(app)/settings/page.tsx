@@ -148,7 +148,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <div className="card overflow-x-auto">
             <table className="tbl w-full">
               <thead><tr><th>Name</th><th>Email</th><th>Access</th><th></th></tr></thead>
-              <caption className="caption-bottom px-3 py-2 text-left text-[11px] text-ink-3">Only the people in ADMIN_EMAILS (set on Railway) can open the dashboard. Everyone else works in Zoho Projects; Remove only hides a person from the numbers.</caption>
+              <caption className="caption-bottom px-3 py-2 text-left text-[11px] text-ink-3">Managers are the people in ADMIN_EMAILS (set on Railway) and get the full dashboard. Everyone else signs in with Zoho and gets a view-only dashboard: their overview, the team&apos;s boards, Clients and their own plan. Remove hides a person from the numbers and stops them signing in.</caption>
               <tbody>
                 {users.filter((u) => u.active).map((u) => (
                   <tr key={u.id}>
@@ -156,9 +156,9 @@ export default async function Settings({ searchParams }: { searchParams: Promise
                     <td className="max-w-[16rem] truncate text-xs text-ink-2" title={u.email}>{u.email}</td>
                     <td>
                       {config.adminEmails.includes(u.email.toLowerCase()) ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand-dark"><Icon name="eye" size={12} />Dashboard{u.id === me.id ? " (you)" : ""}</span>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand-dark"><Icon name="settings" size={12} />Manager{u.id === me.id ? " (you)" : ""}</span>
                       ) : (
-                        <span className="text-xs text-ink-3">Zoho only</span>
+                        <span className="inline-flex items-center gap-1 text-xs text-ink-2"><Icon name="eye" size={12} />Member · view only</span>
                       )}
                     </td>
                     <td>

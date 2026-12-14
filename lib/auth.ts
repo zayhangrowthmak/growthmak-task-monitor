@@ -36,24 +36,39 @@ export async function clearSession() {
   (await cookies()).delete(COOKIE);
 }
 
+/** Managers are exactly the people in ADMIN_EMAILS (in demo mode: the seeded admins). */
+export function isManagerEmail(email: string, storedRole?: string): boolean {
+  if (config.demoMode) return storedRole === "ADMIN";
+  return config.adminEmails.includes(email.toLowerCase());
+}
+
+/**
+ * The signed-in person. Managers get the full dashboard; everyone else on the team signs in as a
+ * MEMBER and gets a view-only dashboard (their overview, everyone's boards, Clients, their own plan).
+ * The role is worked out on every request from ADMIN_EMAILS, so removing someone there takes effect at once.
+ */
 export async function currentUser(): Promise<User | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   const p = await verifyToken<{ uid: string }>(token);
   if (!p?.uid) return null;
   const u = await prisma.user.findUnique({ where: { id: p.uid } });
-  if (!u?.active || u.role !== "ADMIN") return null;
-  // ADMIN_EMAILS is the single list of who may use the dashboard; removing someone there locks them out at once
-  if (!config.demoMode && !config.adminEmails.includes(u.email.toLowerCase())) return null;
-  return u;
+  if (!u?.active) return null;
+  return { ...u, role: isManagerEmail(u.email, u.role) ? "ADMIN" : "MEMBER" };
 }
 
-/** Every page is for the managers only. */
+/** Any signed-in person (manager or member). */
 export async function requireUser(): Promise<User> {
   const u = await currentUser();
   if (!u) redirect("/login");
   return u;
 }
-export const requireAdmin = requireUser;
+
+/** Managers only. A member who opens a manager page lands on their own overview. */
+export async function requireAdmin(): Promise<User> {
+  const u = await requireUser();
+  if (u.role !== "ADMIN") redirect("/me");
+  return u;
+}
 
 export const isAdmin = (u: User | null) => u?.role === "ADMIN";

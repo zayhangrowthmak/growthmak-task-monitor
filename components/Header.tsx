@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icon, type IconName } from "./Icon";
 
-export type NavItem = { href: string; label: string; icon: IconName; count?: number };
+export type NavItem = { href: string; label: string; icon: IconName; count?: number; also?: string[] };
 
 /** Top navigation. Runs in the browser so the active tab follows every page change.
  *  Below 1860px it sits on its own row and scrolls sideways instead of squeezing the header. */
@@ -13,7 +13,7 @@ export function MainNav({ items }: { items: NavItem[] }) {
   return (
     <nav aria-label="Main" className="scroll-x no-scrollbar fade-x -mx-1 flex min-w-0 gap-0.5 px-1">
       {items.map((n) => {
-        const active = path === n.href || path.startsWith(`${n.href}/`);
+        const active = [n.href, ...(n.also ?? [])].some((h) => path === h || path.startsWith(`${h}/`));
         return (
           <Link
             key={n.href}

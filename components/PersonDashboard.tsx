@@ -37,7 +37,14 @@ export async function PersonDashboard({ person, viewer, sp, basePath }: { person
   const admin = viewer.role === "ADMIN";
   const own = viewer.id === person.id;
   const review = await prisma.monthlyReview.findUnique({ where: { userId_month: { userId: person.id, month } }, include: { reviewer: true } });
-  const people = admin ? await prisma.user.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : [];
+  // Everyone can look at anyone's board (view-only for members). Monthly reviews stay private:
+  // a member sees only their own.
+  const people = await prisma.user.findMany({
+    where: admin ? { active: true } : { active: true, OR: [{ id: viewer.id }, { assignments: { some: {} } }] },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
+  const showReview = admin || own;
   const qs = (extra: Record<string, string | undefined>) => {
     const base: Record<string, string> = { month, view, tab };
     const q = new URLSearchParams({ ...base, ...(Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== undefined)) as Record<string, string>) });
@@ -58,13 +65,14 @@ export async function PersonDashboard({ person, viewer, sp, basePath }: { person
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{person.name} · {label}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{own && !admin ? "Your overview" : person.name} · {label}</h1>
+          {!admin && !own && <div className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-brand-soft px-2 py-0.5 text-xs font-medium text-brand-dark"><Icon name="eye" size={12} />Viewing {person.name.split(" ")[0]}&apos;s board · view only</div>}
           <div className="text-xs text-ink-3 mt-1">
             {d.virtual ? "No stored plan for this month — planned = due in the month" : d.plan?.status === "DRAFT" ? `Planning window — plan locks ${fmtDate(d.plan.locksAt)}` : `Plan locked ${fmtDate(d.plan?.lockedAt)}`}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          {admin && people.length > 0 && <PersonPicker people={people} value={person.id} month={month} />}
+          {people.length > 1 && <PersonPicker people={people} value={person.id} month={month} selfId={admin ? undefined : viewer.id} />}
           <MonthPicker months={options.filter((o) => o.value !== ALL)} value={month} />
         </div>
       </div>
@@ -96,7 +104,7 @@ export async function PersonDashboard({ person, viewer, sp, basePath }: { person
         );
       })()}
 
-      <div className="mt-4 card p-4">
+      {showReview && <div className="mt-4 card p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5"><span className="chip chip-teal" aria-hidden><Icon name="target" size={15} /></span><h2 className="text-sm font-semibold">Monthly review · {monthLabel(month)}</h2></div>
           {review && <span className="text-xs text-ink-3">by {review.reviewer.name}, {fmtDateTime(review.updatedAt)}</span>}
@@ -145,7 +153,7 @@ export async function PersonDashboard({ person, viewer, sp, basePath }: { person
         ) : (
           <div className="mt-2 text-sm text-ink-3">No review yet for this month.</div>
         )}
-      </div>
+      </div>}
 
       <div className="mt-8 mb-3 flex flex-wrap items-end justify-between gap-3">
         <div className="max-w-full rounded-lg border border-line bg-field p-0.5"><div className="scroll-x no-scrollbar fade-x-sm flex gap-1 text-sm" role="tablist" aria-label="Task groups">
@@ -184,7 +192,7 @@ export async function PersonDashboard({ person, viewer, sp, basePath }: { person
         <div className="card overflow-x-auto">
           <div className="flex items-center justify-between p-3 border-b border-line">
             <span className="text-sm text-ink-2">Open tasks from earlier months. They don&apos;t count this month unless they get a new due date in Zoho.</span>
-            {d.live && d.old.length > 0 && <Link href={`/review?user=${person.id}`} className="btn">Follow up on these<Icon name="arrowRight" size={14} /></Link>}
+            {admin && d.live && d.old.length > 0 && <Link href={`/review?user=${person.id}`} className="btn">Follow up on these<Icon name="arrowRight" size={14} /></Link>}
           </div>
           <table className="tbl w-full">
             <thead><tr><th>Task</th><th>Client</th><th>Original due</th><th>Days overdue</th><th>Earlier decision</th></tr></thead>
@@ -227,7 +235,7 @@ export async function PersonDashboard({ person, viewer, sp, basePath }: { person
         <>
           <Link href={qs({ task: undefined })} scroll={false} className="fixed inset-0 z-30 bg-black/20" aria-label="Close task" />
           <aside className="fixed right-0 top-0 z-40 h-full w-full max-w-[560px] overflow-y-auto border-l border-line bg-surface p-5 shadow-xl">
-            <TaskDetail r={openRow} closeHref={qs({ task: undefined })} dueChanges={dueChanges} />
+            <TaskDetail r={openRow} closeHref={qs({ task: undefined })} dueChanges={dueChanges} readOnly={!admin} />
           </aside>
         </>
       )}

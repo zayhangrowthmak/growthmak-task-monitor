@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireAdmin } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { contractTree } from "@/lib/branch";
 import { Icon } from "@/components/Icon";
 import BranchView from "@/components/BranchView";
 
 export default async function ContractMap({ params }: { params: Promise<{ slug: string }> }) {
-  await requireAdmin();
+  await requireUser();
   const { slug } = await params;
   const tree = await contractTree(decodeURIComponent(slug));
   if (!tree) notFound();

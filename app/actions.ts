@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { requireUser, requireAdmin } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { currentMonth, isValidMonth } from "@/lib/time";
 import { fullSync } from "@/lib/zoho/sync";
 import { postToCliq } from "@/lib/cliq";
@@ -87,9 +87,9 @@ export async function regenerateReport(form: FormData) {
   revalidatePath("/reports");
 }
 
-/** Feedback form (any signed-in user). Returns a small result for the dialog to show. */
+/** Feedback form (managers; members have a view-only dashboard). Returns a small result for the dialog to show. */
 export async function submitFeedback(_prev: unknown, form: FormData): Promise<{ ok: boolean; message: string }> {
-  const user = await requireUser();
+  const user = await requireAdmin();
   const parsed = z
     .object({
       type: z.enum(["FEATURE", "PROBLEM", "DATA_ISSUE", "OTHER"]),

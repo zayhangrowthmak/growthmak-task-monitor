@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { Meter, ratioTone, onTimeTone } from "@/components/Viz";
 import { peopleLabel } from "@/lib/people";
-import { requireAdmin } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { ALL, monthData, groupByClient, type FullTask } from "@/lib/metrics";
 import { resolvePeriod } from "@/lib/period";
 import { addMonths, currentMonth, fmtDate, monthLabel } from "@/lib/time";
@@ -108,7 +108,8 @@ function ActivePill({ active }: { active: boolean }) {
 }
 
 export default async function Clients({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
-  await requireAdmin();
+  const viewer = await requireUser();
+  const manager = viewer.role === "ADMIN";
   const sp = await searchParams;
   const { month: picked, options, label } = await resolvePeriod(sp);
   const allTime = picked === ALL;
@@ -258,8 +259,10 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3"><ClientMark name={c.name} size={36} /><h2 className="text-lg font-semibold">{c.name}</h2><ClientTypeBadge type={c.type} />{directory.find((x) => x.name === c.name) && <ActivePill active={directory.find((x) => x.name === c.name)!.active} />}</div>
             <div className="flex flex-wrap gap-2">
+              {manager && <>
               <a href={`/api/reports/${month}/client?name=${encodeURIComponent(c.name)}&view=1`} target="_blank" rel="noopener" className="btn"><Icon name="eye" size={15} />View client PDF</a>
               <a href={`/api/reports/${month}/client?name=${encodeURIComponent(c.name)}`} className="btn"><Icon name="download" size={15} />Download</a>
+              </>}
             </div>
           </div>
           <div className="mt-3 grid gap-4 md:grid-cols-4 text-sm">

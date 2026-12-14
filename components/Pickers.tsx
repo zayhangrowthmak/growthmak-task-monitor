@@ -30,15 +30,15 @@ export function MonthPicker({ months, value }: { months: { value: string; label:
 }
 
 /** Admin-only person switcher on the individual dashboard. */
-export function PersonPicker({ people, value, month }: { people: { id: string; name: string }[]; value: string; month: string }) {
+export function PersonPicker({ people, value, month, selfId }: { people: { id: string; name: string }[]; value: string; month: string; selfId?: string }) {
   const router = useRouter();
   return (
     <label className="flex items-center gap-2 text-sm">
       <span className="text-ink-2">Person</span>
-      <select value={value} onChange={(e) => router.push(`/people/${e.target.value}?month=${month}`)} className="font-medium">
+      <select value={value} onChange={(e) => router.push(e.target.value === selfId ? `/me?month=${month}` : `/people/${e.target.value}?month=${month}`)} className="font-medium">
         {people.map((p) => (
           <option key={p.id} value={p.id}>
-            {p.name}
+            {p.id === selfId ? `${p.name} (you)` : p.name}
           </option>
         ))}
       </select>

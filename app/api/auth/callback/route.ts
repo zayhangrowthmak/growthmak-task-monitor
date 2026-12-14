@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { config } from "@/lib/config";
-import { verifyToken, setSession, currentUser } from "@/lib/auth";
+import { verifyToken, setSession, currentUser, isManagerEmail } from "@/lib/auth";
 import { prisma, setState } from "@/lib/db";
 import { clearTokenCache } from "@/lib/zoho/client";
 import { clearMailCache } from "@/lib/mail";
@@ -54,16 +54,21 @@ export async function GET(req: NextRequest) {
   const email = info.Email?.toLowerCase();
   if (!email) return fail("no_email");
 
-  // Only the managers listed in ADMIN_EMAILS can use the dashboard. The team works in Zoho Projects.
-  if (!config.adminEmails.includes(email)) return fail("managers_only");
+  // Managers (ADMIN_EMAILS) get the full dashboard. Anyone else must already be on the team in
+  // Zoho Projects (the sync adds them); they get the view-only member dashboard.
   let user = await prisma.user.findUnique({ where: { email } });
-  if (!user) {
-    user = await prisma.user.create({
-      data: { email, name: info.Display_Name || [info.First_Name, info.Last_Name].filter(Boolean).join(" ") || email, role: "ADMIN" },
-    });
+  if (isManagerEmail(email)) {
+    if (!user) {
+      user = await prisma.user.create({
+        data: { email, name: info.Display_Name || [info.First_Name, info.Last_Name].filter(Boolean).join(" ") || email, role: "ADMIN" },
+      });
+    }
+    if (user.role !== "ADMIN" || !user.active) user = await prisma.user.update({ where: { id: user.id }, data: { role: "ADMIN", active: true } });
+  } else {
+    if (!user) return fail("not_on_team");
+    if (!user.active) return fail("inactive");
   }
-  if (user.role !== "ADMIN" || !user.active) user = await prisma.user.update({ where: { id: user.id }, data: { role: "ADMIN", active: true } });
 
   await setSession(user.id);
-  return NextResponse.redirect(`${config.appUrl}/overview`);
+  return NextResponse.redirect(`${config.appUrl}${isManagerEmail(email) ? "/overview" : "/me"}`);
 }

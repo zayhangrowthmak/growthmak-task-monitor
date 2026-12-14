@@ -8,7 +8,7 @@ import { TaskDetail } from "@/components/Tasks";
 
 // Stand-alone task page (linked from Cliq alerts and lists).
 export default async function TaskPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser();
+  const viewer = await requireUser();
   const { id } = await params;
   const [t] = await loadTasks({ id });
   if (!t) notFound();
@@ -18,7 +18,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const dueChanges = await prisma.dueDateChange.findMany({ where: { taskId: t.id }, orderBy: { changedAt: "desc" }, take: 10 });
   return (
     <div className="mx-auto max-w-3xl card p-6">
-      <TaskDetail r={row} dueChanges={dueChanges} />
+      <TaskDetail r={row} dueChanges={dueChanges} readOnly={viewer.role !== "ADMIN"} />
     </div>
   );
 }

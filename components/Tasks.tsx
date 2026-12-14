@@ -137,7 +137,7 @@ export function TaskList({ rows, hrefFor, showAssignee }: { rows: Row[]; hrefFor
 }
 
 /** Task detail, read-only: what the dashboard knows plus what lives on the Zoho task. Managers can reply or follow up. */
-export function TaskDetail({ r, closeHref, dueChanges }: { r: Row; month?: string; canEdit?: boolean; closeHref?: string; dueChanges?: { oldDate: Date | null; newDate: Date | null; changedAt: Date; changedBy: string | null }[] }) {
+export function TaskDetail({ r, closeHref, dueChanges, readOnly }: { r: Row; month?: string; canEdit?: boolean; readOnly?: boolean; closeHref?: string; dueChanges?: { oldDate: Date | null; newDate: Date | null; changedAt: Date; changedBy: string | null }[] }) {
   const t = r.task;
   const panel = (icon: IconName, title: string, body: React.ReactNode, loading: string) => (
     <section>
@@ -177,7 +177,7 @@ export function TaskDetail({ r, closeHref, dueChanges }: { r: Row; month?: strin
         </section>
       )}
 
-      {panel("message", "Comments in Zoho", <><ZohoComments taskId={t.id} /><div className="mt-3"><UpdateForm taskId={t.id} kind={r.done ? "reply" : r.slip || r.waitingClient || r.blockedInternal ? "follow_up" : "reply"} /></div></>, "Loading comments from Zoho…")}
+      {panel("message", "Comments in Zoho", <><ZohoComments taskId={t.id} />{readOnly ? <p className="mt-3 text-xs text-ink-3">To reply, comment on the task in Zoho Projects.</p> : <div className="mt-3"><UpdateForm taskId={t.id} kind={r.done ? "reply" : r.slip || r.waitingClient || r.blockedInternal ? "follow_up" : "reply"} /></div>}</>, "Loading comments from Zoho…")}
       {panel("layers", "Subtasks", <ZohoSubtasks projectId={t.projectId} taskId={t.id} />, "Loading subtasks…")}
       {panel("file", "Documents", <ZohoDocuments projectId={t.projectId} taskId={t.id} zohoUrl={t.url} />, "Loading documents…")}
       {panel("history", "Activity log", <ZohoActivity projectId={t.projectId} taskId={t.id} />, "Loading activity…")}

@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export async function GET(_req: Request, { params }: { params: Promise<{ taskId: string }> }) {
   const { taskId } = await params;
   const u = await currentUser();
-  if (u?.role !== "ADMIN") return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  if (!u) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
   try {
     return NextResponse.json({ subtasks: await subtasksOf(taskId) }, { headers: { "Cache-Control": "private, max-age=60" } });
   } catch (e: any) {

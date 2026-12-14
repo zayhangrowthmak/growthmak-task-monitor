@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { prisma, getState } from "@/lib/db";
 import { config } from "@/lib/config";
 import { loadTasks } from "@/lib/metrics";
@@ -37,7 +37,7 @@ function ago(d: Date, now: Date) {
 // Task updates: only what needs a manager's eye now. Tasks commented on recently, waiting in
 // Review / QA, blocked, or just created — never anything without activity in the last 35 days.
 export default async function Updates({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
-  const me = await requireUser();
+  const me = await requireAdmin();
   const sp = await searchParams;
   const filter = FILTERS.find((f) => f.key === sp.f)?.key ?? "all";
   const days = WINDOWS.includes(Number(sp.d)) ? Number(sp.d) : MAX_DAYS;

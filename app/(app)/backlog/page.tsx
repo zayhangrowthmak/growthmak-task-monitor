@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { peopleLabel } from "@/lib/people";
 import { prisma } from "@/lib/db";
 import { monthData } from "@/lib/metrics";
@@ -7,7 +7,7 @@ import { currentMonth, fmtDate } from "@/lib/time";
 import { Empty } from "@/components/ui";
 
 export default async function Backlog({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
-  await requireUser();
+  await requireAdmin();
   const sp = await searchParams;
   const admin = true;
   const userId = sp.user || undefined;

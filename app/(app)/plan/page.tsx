@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { peopleLabel } from "@/lib/people";
-import { requireAdmin } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
+import type { User } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { ALL, monthData, type Row } from "@/lib/metrics";
 import { resolvePeriod } from "@/lib/period";
@@ -14,8 +15,9 @@ import { lockPlanNow, promoteAction, removeFromPlanAction, restoreToPlanAction }
 const SRC: Record<string, string> = { DUE_DATE: "Due date", RECURRING: "Recurring", KEPT: "Kept (review)", PROMOTED: "Promoted", VIRTUAL: "Due date" };
 
 export default async function PlanPage({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
-  await requireAdmin();
+  const viewer = await requireUser();
   const sp = await searchParams;
+  if (viewer.role !== "ADMIN") return <MemberPlan viewer={viewer} sp={sp} />;
   const { month: picked, options } = await resolvePeriod(sp);
   const month = picked === ALL ? currentMonth() : picked;
   const d = await monthData(month);
@@ -138,6 +140,66 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         ))}
         {!templates.length && <div className="p-3 text-sm text-ink-3">No recurring templates yet. Add them in Settings → Recurring deliverables.</div>}
       </div>
+    </div>
+  );
+}
+
+/** A team member's own plan for the month: what is planned for them and what they have done. View-only. */
+async function MemberPlan({ viewer, sp }: { viewer: User; sp: Record<string, string> }) {
+  const { month: picked, options } = await resolvePeriod(sp);
+  const month = picked === ALL ? currentMonth() : picked;
+  const d = await monthData(month, { userId: viewer.id });
+  const byClient = new Map<string, Row[]>();
+  for (const r of d.rows) byClient.set(r.client, [...(byClient.get(r.client) ?? []), r]);
+  const done = d.rows.filter((r) => r.done).length;
+  const extraDone = d.unplannedDone;
+  const table = (rows: Row[], extra?: boolean) => (
+    <div className="card overflow-x-auto">
+      <table className="tbl w-full">
+        <thead><tr><th>Deliverable</th>{extra && <th>Client</th>}<th>{extra ? "Done" : "Source"}</th><th>{extra ? "Was due" : "Planned due"}</th><th>State</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.task.id}>
+              <td className="max-w-[340px]"><Link href={`/tasks/${r.task.id}`} className="hover:text-brand"><span className="font-mono text-xs text-ink-3">{r.task.key}</span> {r.task.name}</Link></td>
+              {extra && <td className="whitespace-nowrap">{r.client}</td>}
+              <td className="whitespace-nowrap text-xs">{extra ? fmtDate(r.task.completedAt) : SRC[r.source]}</td>
+              <td className="num whitespace-nowrap">{fmtDate(extra ? r.task.dueDate : r.plannedDue)}{!extra && r.dueChanged && <div className="text-[11px] text-warnText">now {fmtDate(r.task.dueDate)}</div>}</td>
+              <td><StatePill state={r.state} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+  return (
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Your plan · {monthLabel(month)}</h1>
+          <p className="mt-1 text-sm text-ink-2">
+            {d.virtual ? "Planned = your deliverables due this month." : d.plan?.status === "DRAFT" ? <>The plan is still open and locks at the end of <b>{fmtDate(d.plan.locksAt)}</b>.</> : <>Locked {fmtDateTime(d.plan?.lockedAt)}. Changes go through your manager.</>}
+          </p>
+          <p className="mt-1 text-xs text-ink-3 num">{d.rows.length} planned · {done} done · {extraDone.length} extra done (unplanned)</p>
+        </div>
+        <MonthPicker months={options.filter((o) => o.value !== ALL)} value={month} />
+      </div>
+
+      {!d.rows.length ? <div className="mt-6"><Empty>Nothing is planned for you in {monthLabel(month)}.</Empty></div> : (
+        [...byClient.entries()].map(([client, rows]) => (
+          <div key={client} className="mt-5">
+            <h2 className="mb-2 text-sm font-semibold">{client} <span className="font-normal text-ink-3">· {rows.length}</span></h2>
+            {table(rows)}
+          </div>
+        ))
+      )}
+
+      {extraDone.length > 0 && (
+        <>
+          <h2 className="mt-8 mb-2 flex items-center gap-2.5 text-base font-semibold"><span className="chip chip-teal" aria-hidden><Icon name="check" size={15} /></span>Also done this month ({extraDone.length})</h2>
+          <p className="mb-3 text-sm text-ink-2">Work you finished that wasn&apos;t in the plan. It never counts against you.</p>
+          {table(extraDone, true)}
+        </>
+      )}
     </div>
   );
 }

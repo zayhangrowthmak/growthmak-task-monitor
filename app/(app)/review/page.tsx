@@ -1,6 +1,6 @@
 import { Icon } from "@/components/Icon";
 import { peopleLabel } from "@/lib/people";
-import { requireUser } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { monthData } from "@/lib/metrics";
 import { currentMonth, fmtDate, monthLabel } from "@/lib/time";
@@ -10,7 +10,7 @@ import { UpdateForm } from "@/components/UpdateForm";
 // Old open tasks: read-only. The team brings a task back by giving it a new due date in Zoho
 // (or closes / parks it there); managers follow up from here.
 export default async function Review({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
-  await requireUser();
+  await requireAdmin();
   const sp = await searchParams;
   const month = currentMonth();
   const targetId = sp.user === "all" ? undefined : sp.user || undefined;
