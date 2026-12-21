@@ -11,7 +11,7 @@ import { apiNameFromLink } from "./zoho/contractFields";
 import { CONTRACTS, CONTRACTS_SNAPSHOT_DATE, type Contract } from "./contracts";
 import type { StoredObligation } from "./contractSync";
 
-export type MatchedBy = "contract-id" | "link" | "master" | "name";
+export type MatchedBy = "contract-id" | "link" | "master" | "client-agreement" | "name";
 export type MappedContract = Contract & {
   contractKey: string | null; // numeric Contract ID
   typeApi: string | null;
@@ -29,9 +29,9 @@ export const isServiceOrder = (c: { typeApi?: string | null; type?: string }) =>
 
 /** Which projects a contract belongs to, and how that was decided (pure, for tests). */
 export function mapContract(
-  c: { slug: string; contractKey: string | null; counterparty: string; masterApiName: string | null; masterContractId: string | null },
+  c: { slug: string; contractKey: string | null; counterparty: string; masterApiName: string | null; masterContractId: string | null; isOrder?: boolean },
   projects: ProjectRef[],
-  all: { slug: string; contractKey: string | null }[]
+  all: { slug: string; contractKey: string | null; counterparty?: string; isOrder?: boolean; masterApiName?: string | null; masterContractId?: string | null }[]
 ): { projectIds: string[]; matchedBy: MatchedBy | null } {
   const byId = (id: string | null) => (id ? projects.filter((p) => p.contractId === id) : []);
   const byLink = (api: string | null) => (api ? projects.filter((p) => apiNameFromLink(p.contractLink) === api) : []);
@@ -43,6 +43,18 @@ export function mapContract(
     const masterKey = c.masterContractId ?? all.find((x) => x.slug === c.masterApiName)?.contractKey ?? null;
     hit = [...byId(masterKey), ...byLink(c.masterApiName)];
     if (hit.length) return { projectIds: [...new Set(hit.map((p) => p.id))], matchedBy: "master" };
+  }
+  // A Service Order whose Master Contract isn't set in Zoho Contracts: it belongs under the client's
+  // Service Agreement when exactly one agreement has the same counterparty (as the Request Contract
+  // pop-up matches them). Read-only stand-in until the master is set in Zoho.
+  if (c.isOrder && !c.masterApiName && !c.masterContractId) {
+    const cpo = squash(c.counterparty);
+    const agreements = cpo.length >= 3 ? all.filter((x) => !x.isOrder && squash(x.counterparty) === cpo) : [];
+    if (agreements.length === 1) {
+      const a = agreements[0];
+      const m = mapContract({ slug: a.slug, contractKey: a.contractKey, counterparty: a.counterparty ?? "", masterApiName: null, masterContractId: null }, projects, all);
+      if (m.projectIds.length) return { projectIds: m.projectIds, matchedBy: "client-agreement" };
+    }
   }
   // Legacy: only for projects that don't carry a Contract ID yet
   const cp = squash(c.counterparty);
@@ -98,8 +110,9 @@ export async function contractBook(): Promise<ContractBook> {
     ? fromStore(rows)
     : CONTRACTS.map((c) => ({ ...c, contractKey: c.id, typeApi: null, masterApiName: null, masterContractId: null }));
   const clientById = new Map(projects.map((p) => [p.id, p.client]));
+  const withKind = base.map((c) => ({ ...c, isOrder: isServiceOrder(c) }));
   const contracts: MappedContract[] = base.map((c) => {
-    let { projectIds, matchedBy } = mapContract(c, projects, base);
+    let { projectIds, matchedBy } = mapContract({ ...c, isOrder: isServiceOrder(c) }, projects, withKind);
     // Snapshot only: its hand-written client match, when the projects carry no Contract ID yet
     if (!live && !projectIds.length) {
       const hit = projects.filter((p) => c.match.test(p.client) || c.match.test(p.name));

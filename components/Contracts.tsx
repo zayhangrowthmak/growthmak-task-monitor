@@ -100,6 +100,11 @@ export function ContractBlock({ c, open = false }: { c: Contract & { matchedBy?:
             <div className="mt-0.5 text-xs text-ink-3">
               {c.counterparty} · {c.type}{c.amount ? ` · ${c.amount}` : ""}{c.owner ? ` · owner ${c.owner}` : ""}
             </div>
+            {c.matchedBy === "client-agreement" && (
+              <div className="mt-1 inline-flex items-center gap-1 text-[11px] text-ink-3" title="Set this Service Order's Master Contract in Zoho Contracts to link it exactly">
+                <Icon name="layers" size={11} />Under the client&apos;s Service Agreement · no Master Contract set in Zoho yet
+              </div>
+            )}
             {c.matchedBy === "name" && (
               <div className="mt-1 inline-flex items-center gap-1 text-[11px] text-warnText" title="Fill the Contract ID in the project's Contract & CRM Link section in Zoho Projects to link it exactly">
                 <Icon name="alert" size={11} />Linked by name · the project has no Contract ID yet

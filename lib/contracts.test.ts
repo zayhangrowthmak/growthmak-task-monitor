@@ -43,6 +43,22 @@ test("maps a contract to its project in the handover's order", () => {
   // a project that already has a Contract ID is never taken over by a name match
   assert.deepEqual(mapContract(c({ counterparty: "TEST Growth Client" }), projects, all), { projectIds: [], matchedBy: null });
   assert.deepEqual(mapContract(c({ counterparty: "Urban Precision" }), projects, all), { projectIds: [], matchedBy: null });
+  // A Service Order with no Master Contract set goes under the one Service Agreement of the same counterparty
+  const tfsProjects = [P("tfs", "TFS - The Fragrance Secrets", "24697000000221062")];
+  const tfsAll = [
+    { slug: "the-fragrance-secrets-service-agreement", contractKey: "24697000000221062", counterparty: "Fragrance Secrets Perfumes Trading", isOrder: false },
+    { slug: "the-fragrance-secrets-service-order-1", contractKey: "24697000000223471", counterparty: "Fragrance Secrets Perfumes Trading", isOrder: true },
+  ];
+  assert.deepEqual(
+    mapContract(c({ slug: "the-fragrance-secrets-service-order-1", contractKey: "24697000000223471", counterparty: "Fragrance Secrets Perfumes Trading", isOrder: true }), tfsProjects, tfsAll),
+    { projectIds: ["tfs"], matchedBy: "client-agreement" }
+  );
+  // …but never when two agreements share the counterparty (ambiguous)
+  const twoAgreements = [...tfsAll, { slug: "tfs-second-agreement", contractKey: "24697000000299999", counterparty: "Fragrance Secrets Perfumes Trading", isOrder: false }];
+  assert.deepEqual(
+    mapContract(c({ slug: "the-fragrance-secrets-service-order-1", counterparty: "Fragrance Secrets Perfumes Trading", isOrder: true }), tfsProjects, twoAgreements),
+    { projectIds: [], matchedBy: null }
+  );
 });
 
 test("finds an obligation's tasks by the [OBL:…] tag, newest month first", () => {
