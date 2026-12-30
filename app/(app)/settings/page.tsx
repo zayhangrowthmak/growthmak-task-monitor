@@ -242,18 +242,6 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <label className="flex items-start gap-2"><input type="checkbox" name="alertsEnabled" defaultChecked={st.alertsEnabled} className="mt-1" /> <span>Personal cards: overdue (instant, red) and the 09:30 morning card (overdue red, at risk orange)</span></label>
           </fieldset>
 
-          <fieldset className="space-y-1">
-            <legend className="mb-1">Cliq cards</legend>
-            <label className="flex items-start gap-2"><input type="checkbox" name="alertsEnabled" defaultChecked={st.alertsEnabled} className="mt-1" /> <span>Personal cards: overdue (instant, red) and the 09:30 morning card (overdue red, at risk orange)</span></label>
-          </fieldset>
-          <div className="flex flex-wrap gap-3">
-            <label className="block">Plan locks at end of working day
-              <input type="number" min={1} max={10} name="lockWorkingDay" defaultValue={st.lockWorkingDay} className="mt-1 w-20" />
-            </label>
-            <label className="block">Max Keep months in a row
-              <input type="number" min={1} max={12} name="maxKeepMonths" defaultValue={st.maxKeepMonths} className="mt-1 w-20" />
-            </label>
-          </div>
           <fieldset>
             <legend className="mb-1">Working days</legend>
             <div className="flex flex-wrap gap-2">{DAYS.map((d, i) => <label key={d} className="flex items-center gap-1"><input type="checkbox" name="workingDays" value={i} defaultChecked={st.workingDays.includes(i)} />{d}</label>)}</div>
