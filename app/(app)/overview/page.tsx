@@ -13,7 +13,7 @@ import { MonthPicker } from "@/components/Pickers";
 import { CardTitle, Kpi, Bar, SectionTitle, ClientTypeBadge, Empty, PctText, pctBig, StatePill } from "@/components/ui";
 import { TrendChart, ReasonBars } from "@/components/Charts";
 import { WorkloadStrip } from "@/components/Workload";
-import { MonthRuler } from "@/components/MonthRuler";
+import { MonthPulse } from "@/components/MonthPulse";
 import { slipLabel } from "@/lib/status";
 
 const toneStyle = { good: "text-goodText", crit: "text-crit", warn: "text-warnText", info: "text-ink-2" };
@@ -100,43 +100,12 @@ export default async function Overview({ searchParams }: { searchParams: Promise
         <div className="mt-6"><Empty>Nothing was due in {label}. Pick another month, or check the Zoho sync.</Empty></div>
       ) : (
         <>
-          <PaceBand
-            completed={m.completed}
-            planned={m.planned}
-            inReview={d.rows.filter((r) => !r.done && r.task.bucket === "REVIEW").length}
-            elapsed={elapsed}
-            live={d.live}
-            ruler={<MonthRuler month={month} rows={d.rows} live={d.live} workingDays={settings.workingDays} />}
-          />
+          <MonthPulse month={month} rows={d.rows} live={d.live} workingDays={settings.workingDays} attentionHref="#attention" />
 
-          <div className="mt-10 grid grid-cols-2 gap-x-8 gap-y-8 md:grid-cols-3 xl:grid-cols-6">
-            <Kpi vs={vs} label="Client delivery" icon="briefcase" tone="brand" value={pctBig(m.client.delivery)} sub={`${m.client.completed} of ${m.client.planned} planned`} small={m.client.delivery.small} delta={dl(m.client.delivery.value, prev?.client.delivery.value)}
-              viz={<Meter value={m.client.delivery.value} tone={m.client.delivery.small ? "none" : paceTone(m.client.completed, m.client.planned, d.live ? elapsed.done / elapsed.total : 1).tone} delay={100} label={`Client delivery ${pctBig(m.client.delivery)}`} />} />
-            <Kpi vs={vs} label="Internal delivery" icon="building" tone="teal" value={pctBig(m.internal.delivery)} sub={`${m.internal.completed} of ${m.internal.planned} planned`} small={m.internal.delivery.small} delta={dl(m.internal.delivery.value, prev?.internal.delivery.value)}
-              viz={<Meter value={m.internal.delivery.value} tone={m.internal.delivery.small ? "none" : paceTone(m.internal.completed, m.internal.planned, d.live ? elapsed.done / elapsed.total : 1).tone} delay={160} label={`Internal delivery ${pctBig(m.internal.delivery)}`} />} />
-            <Kpi vs={vs} label="On time" icon="clock" tone="teal" value={pctBig(m.onTime)} sub={`${m.onTime.n} of ${m.onTime.d} finished`} small={m.onTime.small} delta={dl(m.onTime.value, prev?.onTime.value)} title="Completed on or before the planned due date, out of completed deliverables with a known finish date"
-              viz={<Meter value={m.onTime.value} tone={m.onTime.small ? "none" : onTimeTone(m.onTime.value)} delay={220} label={`On time ${pctBig(m.onTime)}`} />} />
-            <Kpi vs={vs} label="Slipped" icon="trendDown" tone="crit" value={String(m.slipped)} sub={undefined} delta={dl(m.slipped, prev?.slipped)} goodWhenUp={false} unit="tasks"
-              viz={<><SplitBar delay={280} label={`${m.slipOpen} still open, ${m.slipLate} finished late, ${m.slipMoved} moved out`} parts={[{ label: "open", value: m.slipOpen }, { label: "late", value: m.slipLate }, { label: "moved", value: m.slipMoved }]} /><PartsLegend parts={[{ label: "open", value: m.slipOpen }, { label: "late", value: m.slipLate }, { label: "moved", value: m.slipMoved }]} /></>} />
-            <Kpi vs={vs} label="Waiting on client" icon="hourglass" tone="warn" value={String(m.waitingClient)} sub={undefined} delta={dl(m.waitingClient, prev?.waitingClient)} goodWhenUp={false} unit="tasks"
-              viz={<><SplitBar delay={340} label={`${m.waitingClient} waiting on client, ${m.blockedInternal} blocked internally`} parts={[{ label: "on client", value: m.waitingClient, color: "var(--c-series-2)" }, { label: "internal", value: m.blockedInternal, color: "var(--c-series-1)" }]} /><PartsLegend parts={[{ label: "on client", value: m.waitingClient, color: "var(--c-series-2)" }, { label: "blocked internally", value: m.blockedInternal, color: "var(--c-series-1)" }]} /></>} />
-            <Kpi vs={vs} label="Unplanned work" icon="zap" tone="brand" value={String(m.unplannedDone)} sub="done, not in the plan" delta={dl(m.unplannedDone, prev?.unplannedDone)} unit="tasks" />
-          </div>
 
-          <div className="mt-14 grid items-start gap-x-12 gap-y-10 lg:grid-cols-[1fr_1.15fr]">
-            <div className="panel">
-              <CardTitle icon="sparkles" tone="teal">What stands out</CardTitle>
-              <ul className="space-y-2">
-                {insights.map((i, k) => (
-                  <li key={k} className="flex gap-2 text-sm">
-                    <span aria-hidden className={`mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full ${i.tone === "crit" ? "bg-crit" : "bg-ink-3/60"}`} />
-                    <span>{i.text}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="panel">
-              <CardTitle icon="flag" tone="crit" note="Planned deliverables · Client first · opens the Zoho task">Needs attention now</CardTitle>
+          <div className="mt-12 grid items-start gap-x-12 gap-y-10 lg:grid-cols-[1.25fr_1fr]">
+            <div id="attention" className="panel scroll-mt-24">
+              <CardTitle icon="flag" tone="crit" note="Client work first · opens the Zoho task">Needs attention now</CardTitle>
               {attention.length ? (
                 <ul className="divide-y divide-line">
                   {attention.map((r) => (
@@ -151,9 +120,34 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                   ))}
                 </ul>
               ) : (
-                <div className="text-sm text-ink-3 py-4">{d.live ? "No planned deliverable needs attention right now." : "Tracked live for the current month."}</div>
+                <div className="text-sm text-ink-3 py-4">{d.live ? "Nothing overdue or at risk right now." : "Tracked live for the current month."}</div>
               )}
             </div>
+            <div className="panel">
+              <CardTitle icon="sparkles" tone="teal">What stands out</CardTitle>
+              <ul className="space-y-2">
+                {insights.map((i, k) => (
+                  <li key={k} className="flex gap-2 text-sm">
+                    <span aria-hidden className={`mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full ${i.tone === "crit" ? "bg-crit" : "bg-ink-3/60"}`} />
+                    <span>{i.text}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          <div className="mt-14 grid grid-cols-2 gap-x-8 gap-y-8 md:grid-cols-3 xl:grid-cols-6">
+            <Kpi vs={vs} label="Client delivery" icon="briefcase" tone="brand" value={pctBig(m.client.delivery)} sub={`${m.client.completed} of ${m.client.planned} planned`} small={m.client.delivery.small} delta={dl(m.client.delivery.value, prev?.client.delivery.value)}
+              viz={<Meter value={m.client.delivery.value} tone={m.client.delivery.small ? "none" : paceTone(m.client.completed, m.client.planned, d.live ? elapsed.done / elapsed.total : 1).tone} delay={100} label={`Client delivery ${pctBig(m.client.delivery)}`} />} />
+            <Kpi vs={vs} label="Internal delivery" icon="building" tone="teal" value={pctBig(m.internal.delivery)} sub={`${m.internal.completed} of ${m.internal.planned} planned`} small={m.internal.delivery.small} delta={dl(m.internal.delivery.value, prev?.internal.delivery.value)}
+              viz={<Meter value={m.internal.delivery.value} tone={m.internal.delivery.small ? "none" : paceTone(m.internal.completed, m.internal.planned, d.live ? elapsed.done / elapsed.total : 1).tone} delay={160} label={`Internal delivery ${pctBig(m.internal.delivery)}`} />} />
+            <Kpi vs={vs} label="On time" icon="clock" tone="teal" value={pctBig(m.onTime)} sub={`${m.onTime.n} of ${m.onTime.d} finished`} small={m.onTime.small} delta={dl(m.onTime.value, prev?.onTime.value)} title="Completed on or before the planned due date, out of completed deliverables with a known finish date"
+              viz={<Meter value={m.onTime.value} tone={m.onTime.small ? "none" : onTimeTone(m.onTime.value)} delay={220} label={`On time ${pctBig(m.onTime)}`} />} />
+            <Kpi vs={vs} label="Slipped" icon="trendDown" tone="crit" value={String(m.slipped)} sub={undefined} delta={dl(m.slipped, prev?.slipped)} goodWhenUp={false} unit="tasks"
+              viz={<><SplitBar delay={280} label={`${m.slipOpen} still open, ${m.slipLate} finished late, ${m.slipMoved} moved out`} parts={[{ label: "open", value: m.slipOpen }, { label: "late", value: m.slipLate }, { label: "moved", value: m.slipMoved }]} /><PartsLegend parts={[{ label: "open", value: m.slipOpen }, { label: "late", value: m.slipLate }, { label: "moved", value: m.slipMoved }]} /></>} />
+            <Kpi vs={vs} label="Waiting on client" icon="hourglass" tone="warn" value={String(m.waitingClient)} sub={undefined} delta={dl(m.waitingClient, prev?.waitingClient)} goodWhenUp={false} unit="tasks"
+              viz={<><SplitBar delay={340} label={`${m.waitingClient} waiting on client, ${m.blockedInternal} blocked internally`} parts={[{ label: "on client", value: m.waitingClient, color: "var(--c-series-2)" }, { label: "internal", value: m.blockedInternal, color: "var(--c-series-1)" }]} /><PartsLegend parts={[{ label: "on client", value: m.waitingClient, color: "var(--c-series-2)" }, { label: "blocked internally", value: m.blockedInternal, color: "var(--c-series-1)" }]} /></>} />
+            <Kpi vs={vs} label="Unplanned work" icon="zap" tone="brand" value={String(m.unplannedDone)} sub="done, not in the plan" delta={dl(m.unplannedDone, prev?.unplannedDone)} unit="tasks" />
           </div>
 
           <div className="mt-14 grid gap-x-12 gap-y-10 lg:grid-cols-3">

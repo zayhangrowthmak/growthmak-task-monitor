@@ -13,7 +13,7 @@ import { Icon } from "./Icon";
 import { getSettings } from "@/lib/settings";
 import { workdayProgress } from "@/lib/workdays";
 import { Meter, SplitBar, PartsLegend, PaceBand, paceTone, onTimeTone } from "./Viz";
-import { MonthRuler } from "./MonthRuler";
+import { MonthPulse } from "./MonthPulse";
 
 /** Data-suggested 1–5 score from a percentage. */
 export const suggestScore = (v: number | null) => (v === null ? null : v >= 90 ? 5 : v >= 75 ? 4 : v >= 60 ? 3 : v >= 40 ? 2 : 1);
@@ -89,7 +89,7 @@ export async function PersonDashboard({ person, viewer, sp, basePath }: { person
         ];
         return (
           <>
-            <PaceBand completed={m.completed} planned={m.planned} inReview={d.rows.filter((r) => !r.done && r.task.bucket === "REVIEW").length} elapsed={elapsed} live={d.live} who={person.name.split(" ")[0]} ruler={<MonthRuler month={month} rows={d.rows} live={d.live} workingDays={workingDays} />} />
+            <MonthPulse month={month} rows={d.rows} live={d.live} workingDays={workingDays} attentionHref="#tasks" who={person.name.split(" ")[0]} />
             <div className="mt-10 grid grid-cols-2 gap-x-8 gap-y-8 md:grid-cols-3 xl:grid-cols-6">
               <Kpi vs={vs} label="Delivery" icon="target" tone="brand" value={pctBig(m.delivery)} sub={`${m.completed} of ${m.planned} planned`} small={m.delivery.small} delta={dl(m.delivery.value, prev?.delivery.value)}
                 viz={<Meter value={m.delivery.value} tone={m.delivery.small ? "none" : paceTone(m.completed, m.planned, frac).tone} delay={100} label={`Delivery ${pctBig(m.delivery)}`} />} />
@@ -157,7 +157,7 @@ export async function PersonDashboard({ person, viewer, sp, basePath }: { person
         )}
       </div>}
 
-      <div className="mt-8 mb-3 flex flex-wrap items-end justify-between gap-3">
+      <div id="tasks" className="mt-8 mb-3 flex scroll-mt-24 flex-wrap items-end justify-between gap-3">
         <div className="max-w-full rounded-lg border border-line bg-field p-0.5"><div className="scroll-x no-scrollbar fade-x-sm flex gap-1 text-sm" role="tablist" aria-label="Task groups">
           {TABS.map((t) => {
             const n = t.key === "plan" ? d.rows.length : t.key === "unplanned" ? d.unplannedOpen.length + d.unplannedDone.length : t.key === "old" ? d.old.length : t.key === "assigned" ? d.delegated.length : d.backlog.length;

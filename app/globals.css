@@ -282,3 +282,6 @@ textarea { min-height: auto; }
 
 /* Swiss panel: a heading over a rule, no box */
 .panel { border-top: 1px solid rgb(var(--ink) / .8); padding-top: 12px; min-width: 0; }
+.pulse-bar { transform-origin: left; animation: pulsebar 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes pulsebar { from { transform: scaleX(0.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pulse-bar { animation: none; } }

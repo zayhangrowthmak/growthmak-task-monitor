@@ -22,8 +22,8 @@ Direction: **the month, measured**. Swiss International Typographic Style applie
 - Status: `StatePill` = small dot + word; only overdue/at-risk dots are coloured.
 - Charts: one accent series, others in greys, labels 11px Geist tabular.
 
-## Signature: month ruler (`components/MonthRuler.tsx`)
-Every calendar day is a tick (weekends dimmed); each deliverable due that month is a 10px square on its due day — blue delivered, faded blue delivered late, red overdue, orange at risk, outline still to come; a blue rule marks today. Squares link to the task. Used beside the pace figure on Overview and each person's board.
+## Signature: month at a glance (`components/MonthPulse.tsx`)
+Answers the morning check in one row. Left: delivered of what was due so far (a fair pace: work due later in the month is not counted against the team), with three action counts underneath (overdue, at risk, due in the next two working days) that jump to the attention list. Right: the month by week, one horizontal bar per week, segmented blue delivered, faded blue delivered late, red overdue, orange at risk, grey open; bar length is the week's deliverables, so a month-end crunch reads as a long bar instead of a tower. The current week's label is blue. Used on Overview and each person's board. (Replaced the earlier day-by-day ruler, which left most of the area empty when work bunched on the last day.)
 
 ## Motion
 150–200ms colour/transform transitions, one easing `cubic-bezier(.22,1,.36,1)`; numbers count up once; skeleton on route change; everything rests under reduced motion.
