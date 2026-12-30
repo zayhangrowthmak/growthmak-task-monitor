@@ -69,16 +69,16 @@ export function Kpi({
     else {
       const good = d > 0 === goodWhenUp;
       deltaEl = (
-        <span className={good ? "text-goodText" : "text-crit"}>
-          {d > 0 ? "+" : "−"}{Math.abs(d)} {unit} <span className="text-ink-3">{vs}</span>
+        <span className={good ? "text-ink" : "text-ink-2"}>
+          <Icon name={d > 0 ? "up" : "down"} size={12} className="mr-0.5 inline -mt-0.5" label={good ? "better" : "worse"} />{Math.abs(d)} {unit} <span className="text-ink-3">{vs}</span>
         </span>
       );
     }
   }
   return (
-    <div className="card flex min-w-0 flex-col p-5" title={title}>
+    <div className="flex min-w-0 flex-col border-t border-ink/80 pt-3" title={title}>
       <div className="text-sm text-ink-2">{label}</div>
-      <div className={`mt-3 text-[28px] font-medium leading-none tracking-tight num ${small ? "text-ink-3" : ""}`}>{figure(value)}</div>
+      <div className={`mt-4 text-[40px] font-medium leading-none tracking-[-0.035em] num ${small ? "text-ink-3" : ""}`}>{figure(value)}</div>
       {sub && <div className="mt-2 text-xs text-ink-3 num">{sub}{small ? " · small sample" : ""}</div>}
       <div className="mt-auto pt-3 text-xs num">{deltaEl}</div>
     </div>
@@ -106,8 +106,8 @@ export function Bar({ value, color = "rgb(var(--brand))", delay = 0 }: { value: 
 
 export function SectionTitle({ children, right, icon }: { children: React.ReactNode; right?: React.ReactNode; icon?: import("./Icon").IconName }) {
   return (
-    <div className="mb-3 mt-8 flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
-      <h2 className="text-base font-medium">
+    <div className="mb-4 mt-14 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t-2 border-ink pt-3">
+      <h2 className="text-lg font-medium tracking-[-0.01em]">
         {children}
       </h2>
       {right}

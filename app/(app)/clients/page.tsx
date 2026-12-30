@@ -157,7 +157,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[28px] font-medium leading-tight tracking-[-0.01em]">Clients · {label}</h1>
+          <h1 className="text-[32px] font-medium leading-[1.1] tracking-[-0.025em]">Clients · {label}</h1>
           <p className="text-sm text-ink-2 mt-1">
             Every client we have a Zoho project for. Active means at least one of their projects is live in Zoho Projects. Pick a month to see that month&apos;s deliverables, or All time for the full list.
           </p>

@@ -13,6 +13,7 @@ import { Icon } from "./Icon";
 import { getSettings } from "@/lib/settings";
 import { workdayProgress } from "@/lib/workdays";
 import { Meter, SplitBar, PartsLegend, PaceBand, paceTone, onTimeTone } from "./Viz";
+import { MonthRuler } from "./MonthRuler";
 
 /** Data-suggested 1–5 score from a percentage. */
 export const suggestScore = (v: number | null) => (v === null ? null : v >= 90 ? 5 : v >= 75 ? 4 : v >= 60 ? 3 : v >= 40 ? 2 : 1);
@@ -31,7 +32,8 @@ export async function PersonDashboard({ person, viewer, sp, basePath }: { person
   const view = sp.view === "list" ? "list" : "kanban";
   const tab = (TABS.find((t) => t.key === sp.tab)?.key ?? "plan") as (typeof TABS)[number]["key"];
   const d = await monthData(month, { userId: person.id });
-  const elapsed = workdayProgress(month, new Date(), (await getSettings()).workingDays);
+  const workingDays = (await getSettings()).workingDays;
+  const elapsed = workdayProgress(month, new Date(), workingDays);
   const m = d.metrics;
   const prev = await previousFor(d, person.id);
   const admin = viewer.role === "ADMIN";
@@ -65,7 +67,7 @@ export async function PersonDashboard({ person, viewer, sp, basePath }: { person
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[28px] font-medium leading-tight tracking-[-0.01em]">{own && !admin ? "Your overview" : person.name} · {label}</h1>
+          <h1 className="text-[32px] font-medium leading-[1.1] tracking-[-0.025em]">{own && !admin ? "Your overview" : person.name} · {label}</h1>
           {!admin && !own && <div className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-brand-soft px-2 py-0.5 text-xs font-medium text-brand-dark"><Icon name="eye" size={12} />Viewing {person.name.split(" ")[0]}&apos;s board · view only</div>}
           <div className="text-xs text-ink-3 mt-1">
             {`${d.metrics.planned} deliverable${d.metrics.planned === 1 ? "" : "s"} due this month`}
@@ -87,8 +89,8 @@ export async function PersonDashboard({ person, viewer, sp, basePath }: { person
         ];
         return (
           <>
-            <PaceBand completed={m.completed} planned={m.planned} inReview={d.rows.filter((r) => !r.done && r.task.bucket === "REVIEW").length} elapsed={elapsed} live={d.live} who={person.name.split(" ")[0]} />
-            <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+            <PaceBand completed={m.completed} planned={m.planned} inReview={d.rows.filter((r) => !r.done && r.task.bucket === "REVIEW").length} elapsed={elapsed} live={d.live} who={person.name.split(" ")[0]} ruler={<MonthRuler month={month} rows={d.rows} live={d.live} workingDays={workingDays} />} />
+            <div className="mt-10 grid grid-cols-2 gap-x-8 gap-y-8 md:grid-cols-3 xl:grid-cols-6">
               <Kpi vs={vs} label="Delivery" icon="target" tone="brand" value={pctBig(m.delivery)} sub={`${m.completed} of ${m.planned} planned`} small={m.delivery.small} delta={dl(m.delivery.value, prev?.delivery.value)}
                 viz={<Meter value={m.delivery.value} tone={m.delivery.small ? "none" : paceTone(m.completed, m.planned, frac).tone} delay={100} label={`Delivery ${pctBig(m.delivery)}`} />} />
               <Kpi vs={vs} label="Client / Internal" icon="briefcase" tone="teal" value={`${pctBig(m.client.delivery)} / ${pctBig(m.internal.delivery)}`} sub={`${m.client.completed}/${m.client.planned} client · ${m.internal.completed}/${m.internal.planned} internal`}
@@ -104,7 +106,7 @@ export async function PersonDashboard({ person, viewer, sp, basePath }: { person
         );
       })()}
 
-      {showReview && <div className="mt-4 card p-4">
+      {showReview && <div className="mt-14 panel">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5"><h2 className="text-sm font-medium">Monthly review · {monthLabel(month)}</h2></div>
           {review && <span className="text-xs text-ink-3">by {review.reviewer.name}, {fmtDateTime(review.updatedAt)}</span>}

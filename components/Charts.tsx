@@ -49,11 +49,11 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
         {[0, 25, 50, 75, 100].map((v) => (
           <g key={v}>
             <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke={v === 0 ? "var(--c-axis)" : "var(--c-grid)"} strokeWidth={1} />
-            <text x={L - 6} y={y(v) + 3} textAnchor="end" fontSize={11} fill="var(--c-muted)" fontFamily="var(--font-geist-mono)">{v}%</text>
+            <text x={L - 6} y={y(v) + 3} textAnchor="end" fontSize={11} fill="var(--c-muted)" style={{ fontFamily: "var(--font-geist-sans)", fontVariantNumeric: "tabular-nums" }}>{v}%</text>
           </g>
         ))}
         {data.map((d, i) => (
-          <text key={i} x={x(i)} y={H - 8} textAnchor="middle" fontSize={11} fill="var(--c-muted)" fontFamily="var(--font-geist-mono)">{d.label}</text>
+          <text key={i} x={x(i)} y={H - 8} textAnchor="middle" fontSize={11} fill="var(--c-muted)" style={{ fontFamily: "var(--font-geist-sans)", fontVariantNumeric: "tabular-nums" }}>{d.label}</text>
         ))}
         {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={T} y2={T + ih} stroke="var(--c-axis)" strokeDasharray="3 3" />}
         {series.map((s, si) => (
@@ -61,7 +61,7 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
             {segments(s.key).map((d, i) => <path key={i} d={d} fill="none" stroke={s.color} strokeWidth={2} strokeDasharray={s.dash} strokeLinejoin="round" strokeLinecap="round" />)}
             {data.map((d, i) => d[s.key] === null ? null : <circle key={i} cx={x(i)} cy={y(d[s.key] as number)} r={hover === i ? 5 : 4} fill={s.color} stroke="var(--c-surface)" strokeWidth={2} />)}
             {lastIdx(s.key) >= 0 && (
-              <text x={x(lastIdx(s.key)) + 9} y={y(data[lastIdx(s.key)][s.key] as number) + 4} fontSize={12} fill="var(--c-label)" fontWeight={500} fontFamily="var(--font-geist-mono)">{Math.round(data[lastIdx(s.key)][s.key] as number)}%</text>
+              <text x={x(lastIdx(s.key)) + 9} y={y(data[lastIdx(s.key)][s.key] as number) + 4} fontSize={12} fill="var(--c-label)" fontWeight={500} style={{ fontFamily: "var(--font-geist-sans)", fontVariantNumeric: "tabular-nums" }}>{Math.round(data[lastIdx(s.key)][s.key] as number)}%</text>
             )}
           </g>
         ))}
@@ -128,7 +128,7 @@ export function StatusMix({ rows }: { rows: { name: string; buckets: Record<Stat
 export function ReasonBars({ rows }: { rows: { label: string; count: number; href?: string }[] }) {
   const max = Math.max(1, ...rows.map((r) => r.count));
   const total = rows.reduce((a, r) => a + r.count, 0);
-  if (!rows.length) return <div className="text-sm text-ink-3 py-6 text-center">No slip reasons recorded yet. They are asked for when a planned task goes overdue or moves out of the month.</div>;
+  if (!rows.length) return <p className="max-w-[44ch] py-2 text-sm text-ink-3">No delay reasons recorded yet. Owners add one in Zoho when a deliverable goes overdue or moves out of the month.</p>;
   return (
     <div className="space-y-2.5">
       {rows.map((r) => (

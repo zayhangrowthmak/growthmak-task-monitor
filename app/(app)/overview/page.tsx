@@ -13,6 +13,7 @@ import { MonthPicker } from "@/components/Pickers";
 import { CardTitle, Kpi, Bar, SectionTitle, ClientTypeBadge, Empty, PctText, pctBig, StatePill } from "@/components/ui";
 import { TrendChart, ReasonBars } from "@/components/Charts";
 import { WorkloadStrip } from "@/components/Workload";
+import { MonthRuler } from "@/components/MonthRuler";
 import { slipLabel } from "@/lib/status";
 
 const toneStyle = { good: "text-goodText", crit: "text-crit", warn: "text-warnText", info: "text-ink-2" };
@@ -87,7 +88,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[28px] font-medium leading-tight tracking-[-0.01em]">Team overview · {picked === ALL ? label : label}</h1>
+          <h1 className="text-[32px] font-medium leading-[1.1] tracking-[-0.025em]">Team overview · {picked === ALL ? label : label}</h1>
           <div className="text-xs text-ink-3 mt-1">
             {planLine} · {d.live ? <span className="inline-flex items-center gap-1.5"><span className="live-dot" aria-hidden />Live</span> : "Month closed"} · Last Zoho sync {lastSync ? fmtDateTime(new Date(lastSync)) : "not yet"}
           </div>
@@ -105,9 +106,10 @@ export default async function Overview({ searchParams }: { searchParams: Promise
             inReview={d.rows.filter((r) => !r.done && r.task.bucket === "REVIEW").length}
             elapsed={elapsed}
             live={d.live}
+            ruler={<MonthRuler month={month} rows={d.rows} live={d.live} workingDays={settings.workingDays} />}
           />
 
-          <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <div className="mt-10 grid grid-cols-2 gap-x-8 gap-y-8 md:grid-cols-3 xl:grid-cols-6">
             <Kpi vs={vs} label="Client delivery" icon="briefcase" tone="brand" value={pctBig(m.client.delivery)} sub={`${m.client.completed} of ${m.client.planned} planned`} small={m.client.delivery.small} delta={dl(m.client.delivery.value, prev?.client.delivery.value)}
               viz={<Meter value={m.client.delivery.value} tone={m.client.delivery.small ? "none" : paceTone(m.client.completed, m.client.planned, d.live ? elapsed.done / elapsed.total : 1).tone} delay={100} label={`Client delivery ${pctBig(m.client.delivery)}`} />} />
             <Kpi vs={vs} label="Internal delivery" icon="building" tone="teal" value={pctBig(m.internal.delivery)} sub={`${m.internal.completed} of ${m.internal.planned} planned`} small={m.internal.delivery.small} delta={dl(m.internal.delivery.value, prev?.internal.delivery.value)}
@@ -121,8 +123,8 @@ export default async function Overview({ searchParams }: { searchParams: Promise
             <Kpi vs={vs} label="Unplanned work" icon="zap" tone="brand" value={String(m.unplannedDone)} sub="done, not in the plan" delta={dl(m.unplannedDone, prev?.unplannedDone)} unit="tasks" />
           </div>
 
-          <div className="mt-4 grid items-start gap-4 lg:grid-cols-[1.1fr_1fr]">
-            <div className="card p-4">
+          <div className="mt-14 grid items-start gap-x-12 gap-y-10 lg:grid-cols-[1fr_1.15fr]">
+            <div className="panel">
               <CardTitle icon="sparkles" tone="teal">What stands out</CardTitle>
               <ul className="space-y-2">
                 {insights.map((i, k) => (
@@ -133,7 +135,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                 ))}
               </ul>
             </div>
-            <div className="card p-4">
+            <div className="panel">
               <CardTitle icon="flag" tone="crit" note="Planned deliverables · Client first · opens the Zoho task">Needs attention now</CardTitle>
               {attention.length ? (
                 <ul className="divide-y divide-line">
@@ -154,12 +156,12 @@ export default async function Overview({ searchParams }: { searchParams: Promise
             </div>
           </div>
 
-          <div className="mt-4 grid gap-4 lg:grid-cols-3">
-            <div className="card p-4 lg:col-span-2">
+          <div className="mt-14 grid gap-x-12 gap-y-10 lg:grid-cols-3">
+            <div className="panel lg:col-span-2">
               <CardTitle icon="trendUp" tone="teal">Delivery & on-time, last 6 months</CardTitle>
               <TrendChart data={tr} />
             </div>
-            <div className="card p-4">
+            <div className="panel">
               <CardTitle icon="help" tone="warn">Why work is pending</CardTitle>
               <ReasonBars rows={m.reasons.map((r) => ({ label: r.label, count: r.count, href: `?month=${month}&reason=${r.reason}#reason-list` }))} />
             </div>
@@ -184,7 +186,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           )}
 
           <SectionTitle icon="users" right={<span className="text-xs text-ink-3">Click a column to sort · waiting-on-client never counts as a person&apos;s slip</span>}>Team</SectionTitle>
-          <div className="card overflow-x-auto">
+          <div className="scroll-x fade-x-sm">
             <table className="tbl w-full">
               <thead>
                 <tr>
@@ -218,25 +220,22 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           <WorkloadStrip weeks={wl.weeks} rows={wl.rows} green={settings.workloadGreen} amber={settings.workloadAmber} month={month} />
 
           <SectionTitle icon="briefcase" right={<Link href={`/clients?month=${month}`} className="text-xs text-brand hover:underline">Clients page <Icon name="arrowRight" size={14} className="inline -mt-0.5" /></Link>}>By client</SectionTitle>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 min-[1860px]:grid-cols-4">
-            {clients.map((c) => (
-              <Link key={c.name} href={`/clients?month=${month}#${encodeURIComponent(c.name)}`} className="card lift p-5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium truncate">{c.name}</span>
-                  <ClientTypeBadge type={c.type} />
-                </div>
-                <div className="mt-3 flex items-center gap-2">
-                  <Bar value={c.metrics.delivery.value ?? 0} color={c.metrics.delivery.small ? "rgb(var(--ink-3))" : "rgb(var(--brand))"} />
-                  <PctText p={c.metrics.delivery} className="text-sm font-medium whitespace-nowrap" />
-                </div>
-                <div className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-ink-2 num">
-                  <span>{c.metrics.planned} planned</span>
-                  <span>{c.metrics.completed} done</span>
-                  <span className={c.metrics.slipped ? "text-ink" : ""}>{c.metrics.slipped} slipped</span>
-                  <span>{c.metrics.waitingClient} waiting on client</span>
-                </div>
-              </Link>
-            ))}
+          <div className="scroll-x fade-x-sm">
+            <table className="tbl w-full">
+              <thead><tr><th>Client</th><th className="!text-right">Due</th><th className="!text-right">Done</th><th>Delivered</th><th className="!text-right">Slipped</th><th className="!text-right">Waiting on client</th></tr></thead>
+              <tbody>
+                {clients.map((c) => (
+                  <tr key={c.name}>
+                    <td><Link href={`/clients?month=${month}#${encodeURIComponent(c.name)}`} className="font-medium hover:text-brand">{c.name}</Link> <ClientTypeBadge type={c.type} /></td>
+                    <td className="num text-right">{c.metrics.planned}</td>
+                    <td className="num text-right">{c.metrics.completed}</td>
+                    <td><div className="flex min-w-40 items-center gap-3"><Bar value={c.metrics.delivery.value ?? 0} color={c.metrics.delivery.small ? "rgb(var(--ink-3))" : "rgb(var(--brand))"} /><PctText p={c.metrics.delivery} className="text-xs whitespace-nowrap" /></div></td>
+                    <td className={`num text-right ${c.metrics.slipped ? "" : "text-ink-3"}`}>{c.metrics.slipped}</td>
+                    <td className={`num text-right ${c.metrics.waitingClient ? "" : "text-ink-3"}`}>{c.metrics.waitingClient}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </>
       )}

@@ -19,11 +19,11 @@ export function MainNav({ items }: { items: NavItem[] }) {
             key={n.href}
             href={n.href}
             aria-current={active ? "page" : undefined}
-            className={`inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-sm transition-colors max-sm:min-h-[40px] ${
-              active ? "bg-field text-ink shadow-[inset_0_0_0_1px_rgb(var(--line))]" : "text-ink-2 hover:bg-field/60 hover:text-ink"
+            className={`relative inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap px-3 text-sm transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-[2px] after:transition-colors ${
+              active ? "text-white after:bg-[#4f8fe6]" : "text-white/60 hover:text-white after:bg-transparent"
             }`}
           >
-            <Icon name={n.icon} size={16} className={active ? "text-ink-2" : "text-ink-3"} />
+            
             {n.label}
             {!!n.count && (
               <span className="num min-w-[18px] rounded-full bg-crit px-1.5 text-center text-[11px] font-medium leading-[18px] text-white" aria-label={`${n.count} waiting`}>
@@ -49,7 +49,7 @@ export function ThemeToggle() {
   };
   const label = dark ? "Switch to light mode" : "Switch to dark mode";
   return (
-    <button type="button" onClick={toggle} className="btn btn-icon" aria-label={label} title={label}>
+    <button type="button" onClick={toggle} className="btn-shell btn-icon" aria-label={label} title={label}>
       <Icon name={dark ? "sun" : "moon"} />
     </button>
   );

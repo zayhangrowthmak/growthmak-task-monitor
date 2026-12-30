@@ -49,6 +49,8 @@ body { font-feature-settings: "cv11", "ss01"; }
 html { scrollbar-color: rgb(var(--line)) transparent; }
 body { background: rgb(var(--plane)); color: rgb(var(--ink)); -webkit-font-smoothing: antialiased; }
 ::selection { background: rgb(var(--brand) / 0.22); color: rgb(var(--ink)); }
+input, textarea { caret-color: rgb(var(--brand)); }
+html { scrollbar-width: thin; }
 a { text-underline-offset: 3px; }
 /* One visible focus ring for every control, keyboard only */
 :where(a, button, [role="tab"], summary, input[type="checkbox"], input[type="radio"]):focus-visible {
@@ -66,7 +68,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: rgb(var(--brand)); w
 @media (max-width: 1859px) { .fade-x { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%); } }
 @media (max-width: 767px) { .fade-x-sm { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%); } }
 .no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
-.card { @apply bg-surface rounded-xl border border-line; }
+.card { @apply bg-surface rounded-md border border-line; }
 /* Flat cards: a hairline and, in light mode, a barely-there shadow. Depth in dark comes from surface steps. */
 .card { box-shadow: 0 1px 2px rgb(0 0 0 / .04); }
 .dark .card { box-shadow: none; }
@@ -74,6 +76,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: rgb(var(--brand)); w
 .chip, .chip-teal, .chip-warn, .chip-crit { @apply inline-flex shrink-0 items-center justify-center; width: 16px; height: 16px; color: rgb(var(--ink-3)); background: none; box-shadow: none; }
 .btn { @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium border border-line bg-field text-ink hover:bg-plane active:scale-[.98] transition-[background-color,border-color,transform] duration-150 min-h-[34px] max-sm:min-h-[40px] disabled:opacity-50 disabled:pointer-events-none; }
 .btn-icon { @apply px-0 w-[34px] max-sm:w-[40px]; }
+/* Buttons on the black shell bar */
+.btn-shell { @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm text-white/75 hover:bg-white/10 hover:text-white transition-colors duration-150 min-h-[32px] max-sm:min-h-[40px]; }
+.btn-shell.btn-icon { @apply px-0 w-8 max-sm:w-10; }
+.shell :focus-visible { outline-color: #8fb8f0; }
 .btn-primary { @apply bg-ink text-surface border-ink hover:bg-ink/90; }
 .label { @apply text-xs font-medium text-ink-2; }
 .num { font-variant-numeric: tabular-nums; }
@@ -105,7 +111,7 @@ textarea { min-height: auto; }
 .reveal-x { animation: reveal-x 700ms cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: var(--d, 150ms); }
 @keyframes reveal-x { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 /* Live data: a soft ring, a few beats, then still */
-.live-dot { position: relative; display: inline-block; width: 7px; height: 7px; border-radius: 999px; background: #0ca30c; vertical-align: 1px; }
+.live-dot { position: relative; display: inline-block; width: 7px; height: 7px; border-radius: 999px; background: rgb(var(--brand)); vertical-align: 1px; }
 .live-dot::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: live 2s ease-out 6; }
 @keyframes live { from { transform: scale(1); opacity: .55; } to { transform: scale(3); opacity: 0; } }
 /* Linked cards answer the pointer: the card stays put, its surface lifts */
@@ -328,3 +334,6 @@ textarea { min-height: auto; }
 .skeleton { border-radius: 12px; background: linear-gradient(90deg, rgb(var(--ink-3) / .10), rgb(var(--ink-3) / .18), rgb(var(--ink-3) / .10)); background-size: 200% 100%; animation: skeleton 1.2s ease-in-out infinite; }
 @keyframes skeleton { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+
+/* Swiss panel: a heading over a rule, no box */
+.panel { border-top: 1px solid rgb(var(--ink) / .8); padding-top: 12px; min-width: 0; }

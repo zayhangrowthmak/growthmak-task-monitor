@@ -25,7 +25,7 @@ export function FeedbackButton() {
 
   return (
     <>
-      <button type="button" className="btn max-lg:btn-icon" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label="Send feedback" title="Send feedback">
+      <button type="button" className="btn-shell max-lg:btn-icon" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label="Send feedback" title="Send feedback">
         <Icon name="mail" />
         <span className="hidden lg:inline">Feedback</span>
       </button>

@@ -118,7 +118,7 @@ export function paceTone(completed: number, planned: number, elapsedFrac: number
 export const onTimeTone = (v: number | null): Tone => (v === null ? "none" : v >= 90 ? "good" : v >= 75 ? "warn" : "crit");
 export const ratioTone = (v: number | null): Tone => (v === null ? "none" : v >= 80 ? "good" : v >= 50 ? "warn" : "crit");
 
-/** The month at a glance: how much is delivered against how much of the month has gone. */
+/** The month at a glance: the delivered figure, the pace verdict, and (when given) the month ruler. */
 export function PaceBand({
   completed,
   planned,
@@ -126,6 +126,7 @@ export function PaceBand({
   elapsed,
   live,
   who = "the team",
+  ruler,
 }: {
   completed: number;
   planned: number;
@@ -133,61 +134,27 @@ export function PaceBand({
   elapsed: { done: number; total: number };
   live: boolean;
   who?: string;
+  ruler?: ReactNode;
 }) {
   const frac = live ? elapsed.done / elapsed.total : 1;
   const pct = planned ? (completed / planned) * 100 : 0;
-  const reviewPct = planned ? (inReview / planned) * 100 : 0;
   const p = paceTone(completed, planned, frac);
-  const verdict = !planned
-    ? "Nothing planned"
-    : !live
-      ? `${completed} of ${planned} delivered`
-      : p.diff >= 0
-        ? p.diff > 0 ? `${p.diff} ahead of pace` : "On pace"
-        : `${-p.diff} behind pace`;
+  const behind = live && planned > 0 && p.diff < 0;
+  const verdict = !planned ? "Nothing due" : !live ? `${completed} of ${planned} delivered` : p.diff >= 0 ? (p.diff > 0 ? `${p.diff} ahead of pace` : "On pace") : `${-p.diff} behind pace`;
   return (
-    <section aria-label="Month pace" className="card mt-5 p-4 sm:p-5">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-        <div className="flex items-center gap-4">
-          
-          <div className="flex items-baseline gap-3">
-          <CountUp value={pct} suffix="%" className="text-5xl font-medium tracking-tight" />
-          <div className="text-sm leading-tight">
-            <div className="font-medium">delivered</div>
-            <div className="num text-ink-2">{completed} of {planned} planned</div>
-          </div>
-          </div>
+    <section aria-label="Month pace" className="mt-8 grid gap-x-12 gap-y-6 border-t-2 border-ink pt-6 lg:grid-cols-[minmax(220px,260px)_minmax(0,1fr)]">
+      <div>
+        <div className="flex items-baseline gap-2">
+          <CountUp value={pct} suffix="%" className="text-[64px] font-medium leading-[0.9] tracking-[-0.04em]" />
         </div>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
-          {live && <span className="num text-ink-2">Working day <b className="text-ink">{elapsed.done}</b> of {elapsed.total}</span>}
-          {live && planned > 0 && <span className="num text-ink-2">By now: <b className="text-ink">{p.expected}</b> expected</span>}
-          <ToneTag tone={p.tone}>{verdict}</ToneTag>
-        </div>
+        <div className="mt-3 text-sm text-ink-2 num">{completed} of {planned} delivered{inReview ? ` · ${inReview} in review` : ""}</div>
+        <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
+          {live && <div><dt className="text-xs text-ink-3">Working day</dt><dd className="num mt-0.5 font-medium">{elapsed.done} of {elapsed.total}</dd></div>}
+          {live && planned > 0 && <div><dt className="text-xs text-ink-3">Expected by now</dt><dd className="num mt-0.5 font-medium">{p.expected}</dd></div>}
+          <div className="col-span-2"><dt className="sr-only">Pace</dt><dd className={`num font-medium ${behind ? "text-ink" : "text-ink-2"}`}>{verdict}{behind ? <span className="text-ink-3"> · where {who} should be by today is {p.expected}</span> : null}</dd></div>
+        </dl>
       </div>
-      <div className="mt-4">
-        <Meter
-          value={pct}
-          color="rgb(var(--brand))"
-          height={10}
-          extra={inReview ? { value: reviewPct, label: "in review" } : undefined}
-          marker={live ? { at: frac * 100, label: "Today" } : undefined}
-          label={`${Math.round(pct)}% of planned deliverables delivered${live ? `, ${Math.round(frac * 100)}% of the month's working days gone` : ""}`}
-        />
-        <div className="relative mt-2 h-4 text-[11px] text-ink-3">
-          <span className="absolute left-0">0</span>
-          {live && (
-            <span className="drop absolute -translate-x-1/2 whitespace-nowrap font-medium text-ink" style={css({ left: `${Math.min(92, Math.max(8, frac * 100))}%`, "--d": "500ms" })}>
-              Today · {Math.round(frac * 100)}% of month
-            </span>
-          )}
-          <span className="absolute right-0 num">{planned}</span>
-        </div>
-        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2">
-          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-3 rounded-full" style={{ background: "rgb(var(--brand))" }} aria-hidden />Delivered</span>
-          {inReview > 0 && <span className="inline-flex items-center gap-1.5 num"><span className="h-2 w-3 rounded-full" style={{ background: "rgb(var(--brand) / .42)" }} aria-hidden />{inReview} in review</span>}
-          {live && <span className="inline-flex items-center gap-1.5"><span className="h-3 w-0.5 rounded-full bg-ink" aria-hidden />Where {who} should be by today</span>}
-        </div>
-      </div>
+      <div className="min-w-0 lg:pt-7">{ruler}</div>
     </section>
   );
 }

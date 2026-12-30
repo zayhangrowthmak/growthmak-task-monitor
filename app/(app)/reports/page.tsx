@@ -68,13 +68,10 @@ function Share({ p, accent = false }: { p: Pct; accent?: boolean }) {
 
 function Tile({ icon, label, value, sub, p, children, tone = "brand" }: { icon: IconName; label: string; value: string; sub: string; p?: Pct; children?: React.ReactNode; tone?: "brand" | "teal" }) {
   return (
-    <div className="card flex flex-col gap-3 p-4">
-      <div className="flex items-center gap-2.5">
-        
-        <span className="text-sm font-medium text-ink-2">{label}</span>
-      </div>
+    <div className="flex flex-col gap-3 border-t border-ink/80 pt-3">
+      <span className="text-sm text-ink-2">{label}</span>
       <div>
-        <div className="num text-[34px] font-medium leading-none tracking-tight">{value}</div>
+        <div className="num mt-1 text-[48px] font-medium leading-none tracking-[-0.04em]">{value}</div>
         <div className="mt-1.5 text-xs text-ink-3">{sub}{p?.small ? " · small sample" : ""}</div>
       </div>
       {children}
@@ -90,25 +87,25 @@ function SlipBreakdown({ n, live }: { n: Nums; live: boolean }) {
   ];
   const total = parts.reduce((a, b) => a + b.value, 0);
   return (
-    <div className="card p-4">
+    <div className="panel">
       <CardTitle icon="trendDown" note={total ? `${total} of ${n.set} deliverables` : undefined}>Where the slips went</CardTitle>
       {total === 0 ? (
         <p className="text-sm text-ink-2">Nothing slipped this month.</p>
       ) : (
         <>
-          <div className="flex h-3 w-full gap-[2px] overflow-hidden rounded-full" role="img" aria-label={parts.map((p) => `${p.value} ${p.label.toLowerCase()}`).join(", ")}>
+          <div className="flex h-1.5 w-full gap-[2px] overflow-hidden rounded-full" role="img" aria-label={parts.map((p) => `${p.value} ${p.label.toLowerCase()}`).join(", ")}>
             {parts.filter((p) => p.value).map((p) => (
               <div key={p.key} className="grow h-full first:rounded-l-full last:rounded-r-full" style={{ width: `${(p.value / total) * 100}%`, background: p.color }} />
             ))}
           </div>
-          <ul className="mt-4 grid gap-3 sm:grid-cols-3">
+          <ul className="mt-5 grid gap-x-8 gap-y-4 sm:grid-cols-3">
             {parts.map((p) => (
-              <li key={p.key} className="rounded-xl border border-line p-3">
+              <li key={p.key} className="border-t border-line pt-3">
                 <div className="flex items-center gap-2 text-xs text-ink-2">
                   <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: p.color }} />
                   {p.label}
                 </div>
-                <div className="num mt-1.5 text-2xl font-medium">{p.value}</div>
+                <div className="num mt-2 text-[32px] font-medium leading-none tracking-[-0.03em]">{p.value}</div>
                 <div className="text-[11px] text-ink-3">{p.note}</div>
               </li>
             ))}
@@ -168,7 +165,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[28px] font-medium leading-tight tracking-[-0.01em]">{manager ? "Monthly report" : "Your monthly report"} · {label}</h1>
+          <h1 className="text-[32px] font-medium leading-[1.1] tracking-[-0.025em]">{manager ? "Monthly report" : "Your monthly report"} · {label}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-3">
             <span>Counts every deliverable due in {label}</span>
             <span>{live ? <span className="inline-flex items-center gap-1.5"><span className="live-dot" aria-hidden />Live, updates with each Zoho sync</span> : "Month closed"}</span>
@@ -186,7 +183,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
       ) : (
         <>
           <h2 className="mt-8 mb-3 text-sm font-medium text-ink-2">Client work</h2>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-x-8 gap-y-8 sm:grid-cols-2 xl:grid-cols-4">
             <Tile icon="check" label="Delivered" value={big(c.delivery)} sub={`${c.delivered} of ${c.set} due this month`} p={c.delivery} />
             <Tile icon="clock" label="On time" value={big(c.onTime)} sub={`${c.onTime.n} of ${c.onTime.d} delivered on or before the due date`} p={c.onTime} />
             <Tile icon="trendDown" label="Slipped" value={big(c.slipPct)} sub={`${c.slipped} of ${c.set} missed their due date`} p={c.slipPct}>
@@ -203,15 +200,15 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
             </Tile>
           </div>
 
-          <div className="mt-4">
+          <div className="mt-12">
             <SlipBreakdown n={all} live={live} />
           </div>
 
-          <div className="card mt-4 overflow-hidden">
-            <div className="p-4 pb-0">
+          <div className="mt-14 border-t-2 border-ink pt-3">
+            <div>
               <CardTitle icon="users" note={manager ? `${people.length} people with work due` : "Only your row is shown"}>{manager ? "By person" : "Your row"}</CardTitle>
             </div>
-            <div className="overflow-x-auto">
+            <div className="scroll-x fade-x-sm">
               <table className="tbl w-full">
                 <thead>
                   <tr>
@@ -246,15 +243,15 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
                 </tbody>
               </table>
             </div>
-            <p className="px-4 pb-3 pt-2 text-[11px] text-ink-3">Set = due this month. Pending = not done yet. Slipped = overdue, done late or pushed out; waiting on the client doesn&apos;t count against a person.</p>
+            <p className="pt-3 text-xs text-ink-3">Set = due this month. Pending = not done yet. Slipped = overdue, done late or pushed out; waiting on the client doesn&apos;t count against a person.</p>
           </div>
 
           {manager && (
-            <div className="card mt-4 overflow-hidden">
-              <div className="p-4 pb-0">
+            <div className="mt-14 border-t-2 border-ink pt-3">
+              <div>
                 <CardTitle icon="briefcase" note={`${clients.length} clients`}>By client</CardTitle>
               </div>
-              <div className="overflow-x-auto">
+              <div className="scroll-x fade-x-sm">
                 <table className="tbl w-full">
                   <thead>
                     <tr>

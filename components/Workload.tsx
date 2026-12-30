@@ -3,10 +3,10 @@ import Link from "next/link";
 /** Open planned deliverables per person per week, shaded by load; orange above the Settings threshold. */
 export function WorkloadStrip({ weeks, rows, green, amber, month }: { weeks: { label: string }[]; rows: { userId: string; name: string; counts: number[] }[]; green: number; amber: number; month: string }) {
   // Load reads from the number and a neutral fill that deepens with it; only an overloaded week turns orange.
-  const tone = (n: number) => (n === 0 ? "text-ink-3" : n <= green ? "bg-field text-ink" : n <= amber ? "bg-ink/10 text-ink font-medium" : "bg-[#f07b16]/15 text-ink font-medium");
+  const tone = (n: number) => (n === 0 ? "text-ink-3" : n <= green ? "text-ink" : n <= amber ? "bg-ink/[.08] text-ink font-medium" : "bg-[#f07b16]/15 text-ink font-medium");
   const shown = rows.filter((r) => r.counts.some((c) => c > 0));
   return (
-    <div className="card overflow-x-auto">
+    <div className="scroll-x fade-x-sm">
       <table className="tbl w-full">
         <thead>
           <tr>
