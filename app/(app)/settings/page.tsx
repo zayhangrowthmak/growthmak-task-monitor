@@ -1,3 +1,4 @@
+import { notRemoved } from "@/lib/zoho/sync";
 import { requireAdmin } from "@/lib/auth";
 import { Icon } from "@/components/Icon";
 import { auditText } from "@/lib/auditText";
@@ -19,7 +20,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const [connected, logs, projects, users, lastOk, alerts] = await Promise.all([
     zohoConnected(),
     prisma.syncLog.findMany({ orderBy: { startedAt: "desc" }, take: 12 }),
-    prisma.project.findMany({ orderBy: [{ active: "desc" }, { name: "asc" }], include: { _count: { select: { tasks: true } } } }),
+    prisma.project.findMany({ where: notRemoved, orderBy: [{ active: "desc" }, { name: "asc" }], include: { _count: { select: { tasks: true } } } }),
     prisma.user.findMany({ orderBy: { name: "asc" } }),
     getState("sync.last_ok"),
     prisma.alertLog.findMany({ orderBy: { sentAt: "desc" }, take: 8, include: { task: true } }),

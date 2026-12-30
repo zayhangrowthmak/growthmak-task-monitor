@@ -1,3 +1,4 @@
+import { notRemoved } from "@/lib/zoho/sync";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { Meter } from "@/components/Viz";
@@ -65,7 +66,7 @@ type Dir = {
 /** Every client we have ever had a Zoho project for, with all-time task counts. */
 async function clientDirectory(): Promise<Dir[]> {
   const [projects, tasks] = await Promise.all([
-    prisma.project.findMany({ orderBy: { name: "asc" } }),
+    prisma.project.findMany({ where: notRemoved, orderBy: { name: "asc" } }),
     prisma.task.findMany({ where: { deleted: false }, select: { projectId: true, clientFromTag: true, isClosed: true, bucket: true, dueDate: true, updatedAtZoho: true } }),
   ]);
   const byId = new Map(projects.map((p) => [p.id, p]));

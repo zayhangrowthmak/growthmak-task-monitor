@@ -109,6 +109,10 @@ export async function saveTask(n: NormTask, raw: any) {
 
 let running = false;
 
+/** zohoStatus given to a project that Zoho no longer returns; such projects are hidden everywhere. */
+export const REMOVED_FROM_ZOHO = "Removed from Zoho";
+export const notRemoved = { OR: [{ zohoStatus: null }, { zohoStatus: { not: REMOVED_FROM_ZOHO } }] };
+
 export async function fullSync(): Promise<string> {
   if (running) return "A sync is already running";
   if (!(await acquireLock("sync"))) return "A sync is already running in another process";
@@ -163,6 +167,9 @@ export async function fullSync(): Promise<string> {
 
     // Archived / finished projects: Zoho's v3 list only returns live ones. Read the archived list too
     // (read-only) so the Clients page can show clients we no longer actively work with.
+    // Projects deleted in Zoho appear in neither list; remember what Zoho still has so they can be retired below.
+    const inZoho = new Set<string>(rawProjects.map((rp: any) => String(rp.id ?? rp.id_string)));
+    let archivedRead = false;
     try {
       const seen = new Set(rawProjects.map((rp: any) => String(rp.id ?? rp.id_string)));
       for (let index = 1; index < 2000; index += 100) {
@@ -170,6 +177,7 @@ export async function fullSync(): Promise<string> {
         const items: any[] = listFrom(json, "projects");
         for (const rp of items) {
           const id = String(rp.id_string ?? rp.id);
+          if (id) inZoho.add(id);
           if (!id || seen.has(id)) continue;
           const name = String(rp.name ?? "");
           const data = { name, prefix: rp.key ?? rp.prefix ?? null, zohoStatus: String(rp.status ?? "archived"), active: false, url: `${config.zoho.webBase}/portal/${config.zoho.portalName}#zp/projects/${id}` };
@@ -177,8 +185,21 @@ export async function fullSync(): Promise<string> {
         }
         if (items.length < 100) break;
       }
+      archivedRead = true;
     } catch (e) {
       console.error("[sync] archived projects", String((e as any)?.message ?? e).slice(0, 200));
+    }
+    // A project Zoho no longer returns at all (deleted, or no longer visible to this connection) is retired:
+    // it leaves the Clients page and its tasks leave every number. Only when both lists were read in full,
+    // so a failed read never retires anything. If the project comes back in Zoho, the next sync restores it.
+    let retired = 0;
+    if (archivedRead && rawProjects.length > 0) {
+      const r = await prisma.project.updateMany({
+        where: { id: { notIn: [...inZoho] }, ...notRemoved },
+        data: { active: false, zohoStatus: REMOVED_FROM_ZOHO },
+      });
+      retired = r.count;
+      if (retired) console.log(`[sync] retired ${retired} project(s) no longer in Zoho`);
     }
     // The "Contract & CRM Link" fields (Contract ID etc.). The older REST list carries every custom
     // field, so read it too (read-only) and keep whatever it has.
@@ -205,7 +226,7 @@ export async function fullSync(): Promise<string> {
     const { syncContracts } = await import("../contractSync");
     const contracts = await syncContracts().catch((e) => `contracts: ${String(e?.message ?? e).slice(0, 120)}`);
 
-    const detail = `${projectCount} active projects (of ${rawProjects.length} in Zoho), ${taskCount} tasks, ${scored.alerts} alerts, ${mapped} projects with a Contract ID, ${contracts}`;
+    const detail = `${projectCount} active projects (of ${rawProjects.length} in Zoho)${retired ? `, ${retired} removed (no longer in Zoho)` : ""}, ${taskCount} tasks, ${scored.alerts} alerts, ${mapped} projects with a Contract ID, ${contracts}`;
     await prisma.syncLog.update({ where: { id: log.id }, data: { ok: true, finishedAt: new Date(), detail } });
     await setState("sync.last_ok", new Date().toISOString());
     return detail;

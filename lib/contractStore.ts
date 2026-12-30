@@ -1,3 +1,4 @@
+import { notRemoved } from "./zoho/sync";
 // Contracts for the Clients page and contract maps, mapped to Zoho projects the same way the Zoho Flow
 // does it (see the mapping handover):
 //   1. the project whose Contract ID field holds the contract's Contract ID
@@ -66,7 +67,7 @@ export function mapContract(
 }
 
 async function projectRefs(): Promise<ProjectRef[]> {
-  const rows = await prisma.project.findMany();
+  const rows = await prisma.project.findMany({ where: notRemoved });
   return rows.map((p) => ({ id: p.id, name: p.name, client: clientOf({ clientFromTag: null }, p).name, contractId: p.contractId, contractLink: p.contractLink }));
 }
 
