@@ -192,7 +192,6 @@ export async function PersonDashboard({ person, viewer, sp, basePath }: { person
         <div className="card overflow-x-auto">
           <div className="flex items-center justify-between p-3 border-b border-line">
             <span className="text-sm text-ink-2">Open tasks from earlier months. They don&apos;t count this month unless they get a new due date in Zoho.</span>
-            {admin && d.live && d.old.length > 0 && <Link href={`/review?user=${person.id}`} className="btn">Follow up on these<Icon name="arrowRight" size={14} /></Link>}
           </div>
           <table className="tbl w-full">
             <thead><tr><th>Task</th><th>Client</th><th>Original due</th><th>Days overdue</th><th>Earlier decision</th></tr></thead>

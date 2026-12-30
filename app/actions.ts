@@ -5,7 +5,8 @@ import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { currentMonth, isValidMonth } from "@/lib/time";
 import { fullSync } from "@/lib/zoho/sync";
-import { postToCliq } from "@/lib/cliq";
+import { sendToPeople, cliqAddress } from "@/lib/cliq";
+import { config } from "@/lib/config";
 import { generateReport } from "@/lib/jobs/monthEnd";
 import { submitFeedbackFor } from "@/lib/feedback";
 import { audit } from "@/lib/audit";
@@ -13,7 +14,6 @@ import { promoteToPlan, removeFromPlan, restoreToPlan, lockPlan } from "@/lib/pl
 import { loadTasks } from "@/lib/metrics";
 import { saveSettings, DEFAULT_SETTINGS } from "@/lib/settings";
 import { setState } from "@/lib/db";
-import { enqueue } from "@/lib/cliq";
 import { runAlerts } from "@/lib/jobs/alerts";
 
 /** Monthly review panel: 4 criteria (1–5) + Manager and COO remarks, per person per month. */
@@ -74,8 +74,12 @@ export async function syncNow() {
 }
 
 export async function testCliq() {
-  await requireAdmin();
-  const r = await postToCliq("✅ Growthmak Task Monitor is connected. Tight / At Risk alerts will appear in this channel.");
+  const admin = await requireAdmin();
+  // A personal test card to the manager who clicked
+  const r = await sendToPeople([cliqAddress(admin)], {
+    text: "✅ Growthmak Task Monitor is connected. Overdue and at-risk cards will come to you here, from this bot.",
+    card: { title: "Test card", theme: "modern-inline", thumbnail: `${config.appUrl}/cliq/at-risk.png` },
+  });
   await prisma.syncLog.create({ data: { kind: "cliq-test", ok: r.ok, finishedAt: new Date(), detail: r.error ?? "sent" } });
   revalidatePath("/settings");
 }
@@ -199,16 +203,7 @@ export async function saveReportSummary(form: FormData) {
   revalidatePath("/reports");
 }
 
-/** Post a finished month's report to Cliq now (normally automatic on the 1st). */
-export async function postReportNow(form: FormData) {
-  await requireAdmin();
-  const month = String(form.get("month"));
-  if (!isValidMonth(month) || month >= currentMonth()) return;
-  const { postMonthlyReport } = await import("@/lib/jobs/alerts");
-  await postMonthlyReport(month);
-  revalidatePath("/reports");
-}
-void enqueue;
+
 
 /** Task updates: reply or follow up on a task. Posted as a comment on the Zoho task; tagged people get a Cliq ping. */
 export async function postUpdateAction(form: FormData) {

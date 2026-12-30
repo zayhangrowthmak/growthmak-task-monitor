@@ -12,7 +12,7 @@ import type { User, StatusBucket } from "@prisma/client";
 import { prisma, getState, setState } from "./db";
 import { currentMonth } from "./time";
 import { addComment, listComments } from "./zoho/write";
-import { enqueue, mention } from "./cliq";
+import { enqueue, mention, cliqAddress } from "./cliq";
 import { audit } from "./audit";
 
 const DAY = 86_400_000;
@@ -158,11 +158,12 @@ export async function postUpdate(user: User, taskId: string, text: string, tagUs
       taskId,
       month: currentMonth(),
       ignoreQuiet: false,
-      text: [
+      to: tagged.map(cliqAddress),
+      card: { text: [
         `[${kind === "follow_up" ? "FOLLOW UP" : "REPLY"}] ${task.key ?? ""} ${task.name}`.trim(),
         `${tagged.map(mention).join(" ")} ${user.name}: ${text.trim()}`,
         `Please reply on the Zoho task${task.url ? `: ${task.url}` : "."}`,
-      ].join("\n"),
+      ].join("\n") },
     });
   }
   await audit(user, kind === "follow_up" ? "update.follow_up" : "update.reply", "Task", taskId, { text: text.slice(0, 200), tagged: tagged.map((u) => u.name) });

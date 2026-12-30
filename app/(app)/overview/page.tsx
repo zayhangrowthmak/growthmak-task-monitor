@@ -81,10 +81,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const reasonFilter = sp.reason;
   const reasonRows: Row[] = reasonFilter ? d.rows.filter((r) => r.task.slipReason === reasonFilter) : [];
 
-  let planLine = "";
-  if (d.virtual) planLine = "No stored plan for this month (before v2): planned = deliverables due in the month";
-  else if (d.plan?.status === "DRAFT") planLine = `Planning window — locks ${fmtDate(d.plan.locksAt)}`;
-  else if (d.plan) planLine = `Plan locked ${fmtDate(d.plan.lockedAt)}, ${m.planned} planned`;
+  const planLine = `${m.planned} deliverable${m.planned === 1 ? "" : "s"} due this month`;
 
   return (
     <div>
@@ -92,14 +89,14 @@ export default async function Overview({ searchParams }: { searchParams: Promise
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Team overview · {picked === ALL ? label : label}</h1>
           <div className="text-xs text-ink-3 mt-1">
-            {planLine} · {d.live ? <span className="inline-flex items-center gap-1.5"><span className="live-dot" aria-hidden />Live</span> : "Month closed"} · Last Zoho sync {lastSync ? fmtDateTime(new Date(lastSync)) : "not yet"} · <Link href={`/plan?month=${month}`} className="text-brand hover:underline">Plan</Link>
+            {planLine} · {d.live ? <span className="inline-flex items-center gap-1.5"><span className="live-dot" aria-hidden />Live</span> : "Month closed"} · Last Zoho sync {lastSync ? fmtDateTime(new Date(lastSync)) : "not yet"}
           </div>
         </div>
         <MonthPicker months={options.filter((o) => o.value !== ALL)} value={month} />
       </div>
 
       {!m.planned && !m.unplannedDone ? (
-        <div className="mt-6"><Empty>Nothing was planned for {label}. Pick another month, or check the Plan and the Zoho sync.</Empty></div>
+        <div className="mt-6"><Empty>Nothing was due in {label}. Pick another month, or check the Zoho sync.</Empty></div>
       ) : (
         <>
           <PaceBand
@@ -135,7 +132,6 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                   </li>
                 ))}
               </ul>
-              {d.live && m.oldPending > 0 && <Link href="/review" className="mt-3 inline-block text-sm text-brand hover:underline">Open the old-task review <Icon name="arrowRight" size={14} className="inline -mt-0.5" /></Link>}
             </div>
             <div className="card p-4">
               <CardTitle icon="flag" tone="crit" note="Planned deliverables · Client first · opens the Zoho task">Needs attention now</CardTitle>

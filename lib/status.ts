@@ -56,7 +56,7 @@ export function blockedTypeFor(statusName: string, bucket: StatusBucket | null):
 
 // v1 computed confidence (kept for task history screens)
 export const CONFIDENCE_META: Record<Confidence, { label: string; color: string; text: string; icon: string; severity: number }> = {
-  AT_RISK: { label: "At Risk", color: "#d03b3b", text: "#ffffff", icon: "▲", severity: 3 },
+  AT_RISK: { label: "At Risk", color: "#f07b16", text: "#0b0b0b", icon: "▲", severity: 3 },
   TIGHT: { label: "Tight", color: "#fab219", text: "#0b0b0b", icon: "◆", severity: 2 },
   ON_TRACK: { label: "On Track", color: "#0ca30c", text: "#0b0b0b", icon: "●", severity: 1 },
   NO_DUE_DATE: { label: "No due date", color: "#c3c2b7", text: "#0b0b0b", icon: "○", severity: 1 },
@@ -79,7 +79,7 @@ export const STATE_META: Record<TaskState, { label: string; color: string; text:
   MOVED: { label: "Moved out of month", color: "#ec835a", text: "#0b0b0b", icon: "→" },
   BLOCKED_CLIENT: { label: "Waiting on client", color: "#eb6834", text: "#0b0b0b", icon: "⏸" },
   BLOCKED_INTERNAL: { label: "Blocked internally", color: "#b4471d", text: "#ffffff", icon: "■" },
-  AT_RISK: { label: "At Risk", color: "#d03b3b", text: "#ffffff", icon: "▲" },
+  AT_RISK: { label: "At Risk", color: "#f07b16", text: "#0b0b0b", icon: "▲" },
   TIGHT: { label: "Tight", color: "#fab219", text: "#0b0b0b", icon: "◆" },
   ON_TRACK: { label: "On Track", color: "#0ca30c", text: "#0b0b0b", icon: "●" },
   NO_DUE: { label: "No due date", color: "#c3c2b7", text: "#0b0b0b", icon: "○" },

@@ -230,7 +230,8 @@ export async function monthData(month: string, opts: { userId?: string; asOf?: D
   const delegatedOf = (t: FullTask) => (opts.userId ? delegatedTo(t, opts.userId) : null);
   const delegated: Row[] = [];
   const byId = new Map(allTasks.map((t) => [t.id, t]));
-  const plan = month <= cur ? await getPlan(month) : null;
+  // "Set for a month" = deliverables due that month. The old Monthly Plan is no longer used.
+  const plan = null as Awaited<ReturnType<typeof getPlan>>;
   const parked = await parkedTaskIds();
   const virtual = !plan;
 

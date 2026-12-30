@@ -4,8 +4,7 @@ import { BUCKETS, BUCKET_COLOR, reasonLabel, bucketLabel } from "@/lib/status";
 import { fmtDate, fmtDateTime } from "@/lib/time";
 import { StatePill } from "./ui";
 import { Suspense } from "react";
-import { ZohoComments, ZohoDocuments, ZohoSubtasks, ZohoActivity } from "./ZohoComments";
-import { UpdateForm } from "./UpdateForm";
+import { ZohoDocuments, ZohoSubtasks, ZohoActivity } from "./ZohoComments";
 import { peopleLabel } from "@/lib/people";
 import { Icon, type IconName } from "./Icon";
 
@@ -95,7 +94,7 @@ export function TaskList({ rows, hrefFor, showAssignee }: { rows: Row[]; hrefFor
             {showAssignee && <th>Owner</th>}
             <th>State</th>
             <th>Zoho task</th>
-            <th>Planned due</th>
+            <th>Due</th>
             <th>Done on</th>
             <th>Last comment</th>
           </tr>
@@ -164,10 +163,8 @@ export function TaskDetail({ r, closeHref, dueChanges, readOnly }: { r: Row; mon
         <dt className="text-ink-2">Owner (Zoho)</dt><dd>{t.assignees.filter((a) => a.role !== "ASSIGNED").map((a) => a.user.name).join(", ") || "—"}</dd>
         {r.delegatedTo && <><dt className="text-ink-2">Note</dt><dd className="text-warnText">Assigned to someone else — not counted in the owner&apos;s numbers</dd></>}
         <dt className="text-ink-2">Status (Zoho)</dt><dd>{t.zohoStatus} <span className="text-ink-3">· {bucketLabel(t.bucket)}</span></dd>
-        <dt className="text-ink-2">In plan as</dt><dd>{sourceLabel[r.source]}</dd>
-        <dt className="text-ink-2">Planned due</dt><dd className="num">{fmtDate(r.plannedDue)}</dd>
-        <dt className="text-ink-2">Current due</dt><dd className="num">{fmtDate(t.dueDate)}{r.dueChanged && <span className="text-warnText"> (changed)</span>}</dd>
-        <dt className="text-ink-2">Done on</dt><dd className="num">{r.doneAt ? fmtDate(r.doneAt) : r.done ? "done (time unknown)" : `${t.completionPct}% done`}</dd>
+        <dt className="text-ink-2">Due</dt><dd className="num">{fmtDate(t.dueDate)}</dd>
+        <dt className="text-ink-2">Progress</dt><dd className="num">{r.doneAt ? `Done ${fmtDate(r.doneAt)}` : r.done ? "Done" : `${t.completionPct}% done`}</dd>
       </dl>
 
       {t.description && (
@@ -177,7 +174,6 @@ export function TaskDetail({ r, closeHref, dueChanges, readOnly }: { r: Row; mon
         </section>
       )}
 
-      {panel("message", "Comments in Zoho", <><ZohoComments taskId={t.id} />{readOnly ? <p className="mt-3 text-xs text-ink-3">To reply, comment on the task in Zoho Projects.</p> : <div className="mt-3"><UpdateForm taskId={t.id} kind={r.done ? "reply" : r.slip || r.waitingClient || r.blockedInternal ? "follow_up" : "reply"} /></div>}</>, "Loading comments from Zoho…")}
       {panel("layers", "Subtasks", <ZohoSubtasks projectId={t.projectId} taskId={t.id} />, "Loading subtasks…")}
       {panel("file", "Documents", <ZohoDocuments projectId={t.projectId} taskId={t.id} zohoUrl={t.url} />, "Loading documents…")}
       {panel("history", "Activity log", <ZohoActivity projectId={t.projectId} taskId={t.id} />, "Loading activity…")}
@@ -191,22 +187,6 @@ export function TaskDetail({ r, closeHref, dueChanges, readOnly }: { r: Row; mon
         </section>
       )}
 
-      {t.comments.length > 0 && (
-        <section>
-          <h4 className="label mb-2">Earlier notes in the dashboard ({t.comments.length})</h4>
-          <div className="space-y-2">
-            {t.comments.map((c) => (
-              <div key={c.id} className="rounded-lg border border-line bg-field p-2.5 text-sm">
-                <div className="flex justify-between text-[11px] text-ink-3">
-                  <span><b className="text-ink-2">{c.author.name}</b> · {reasonLabel(c.reason)}</span>
-                  <span>{fmtDateTime(c.createdAt)}</span>
-                </div>
-                <div className="mt-1 whitespace-pre-wrap">{c.text}</div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
     </div>
   );
 }

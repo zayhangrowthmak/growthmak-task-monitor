@@ -7,7 +7,7 @@ import { audit } from "./audit";
 import { slipLabel } from "./status";
 import { currentMonth } from "./time";
 import { getSettings } from "./settings";
-import { enqueue, mention } from "./cliq";
+import { enqueue, mention, cliqAddress } from "./cliq";
 import { addComment } from "./zoho/write";
 import { config } from "./config";
 
@@ -85,12 +85,13 @@ export async function decideReason(admin: User, id: string, verdict: Verdict, ma
     await enqueue({
       kind: "proof",
       taskId: r.taskId,
-      text: [
+      to: who ? [cliqAddress(who)] : [],
+      card: { text: [
         `[PROOF NEEDED] ${key} ${r.task.name}`,
         `${who ? mention(who) : "Team"}, ${admin.name} needs proof for the delay reason "${slipLabel(r.reason)}${r.note ? ` — ${r.note}` : ""}".`,
         `What's needed: ${managerNote}`,
         `Please send an official email to ${admin.email}${cc.length ? ` with CC ${cc.join(", ")}` : ""}, then mark it sent in the Task Monitor: ${taskLink(r.taskId)}`,
-      ].join("\n"),
+      ].join("\n") },
       ignoreQuiet: false,
     });
   } else {
@@ -99,7 +100,8 @@ export async function decideReason(admin: User, id: string, verdict: Verdict, ma
       await enqueue({
         kind: "proof",
         taskId: r.taskId,
-        text: [`[REASON DISAGREED] ${key} ${r.task.name}`, `${mention(who)}, ${admin.name} disagreed with "${slipLabel(r.reason)}"${managerNote ? `: ${managerNote}` : "."}`, taskLink(r.taskId)].join("\n"),
+        to: [cliqAddress(who)],
+        card: { text: [`[REASON DISAGREED] ${key} ${r.task.name}`, `${admin.name} disagreed with "${slipLabel(r.reason)}"${managerNote ? `: ${managerNote}` : "."}`, taskLink(r.taskId)].join("\n") },
       });
     }
   }

@@ -2,8 +2,6 @@ import { prisma, getState, setState } from "../db";
 import { currentMonth, addMonths, IST_OFFSET_MS } from "../time";
 import { renderReportPdf } from "../report";
 import { acquireLock, releaseLock } from "../lock";
-import { getPlan, lockPlan } from "../plan";
-import { loadTasks } from "../metrics";
 
 /** Report for a finished month: available from the 1st of the following month. */
 export function reportAvailable(month: string, now = new Date()): boolean {
@@ -31,8 +29,6 @@ export async function closePreviousMonthIfNeeded(now = new Date()) {
   if (!(await acquireLock("month-end", 15))) return null;
   const log = await prisma.syncLog.create({ data: { kind: "month-end", detail: last } });
   try {
-    const plan = await getPlan(last);
-    if (plan && plan.status === "DRAFT") await lockPlan(last, await loadTasks(), null);
     await generateReport(last, true);
     await setState(`month.closed.${last}`, now.toISOString());
     await prisma.syncLog.update({ where: { id: log.id }, data: { ok: true, finishedAt: new Date() } });

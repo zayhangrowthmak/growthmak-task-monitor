@@ -10,23 +10,19 @@ import { Logo } from "@/components/Logo";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const manager = user.role === "ADMIN";
-  // Members get a view-only dashboard: their own overview (and teammates' boards), Clients, their plan
-  const fresh = manager ? await (await import("@/lib/updates")).newUpdatesCount(user.id).catch(() => 0) : 0;
+  // Members get a view-only dashboard: their own overview (and teammates' boards), Clients, and their own row in Reports
   const nav: NavItem[] = manager
     ? [
         { href: "/overview", label: "Overview", icon: "grid" },
         { href: "/people", label: "Individual", icon: "user" },
         { href: "/clients", label: "Clients", icon: "briefcase" },
-        { href: "/plan", label: "Plan", icon: "calendar" },
-        { href: "/updates", label: "Task updates", icon: "message", count: fresh },
-        { href: "/review", label: "Old tasks", icon: "history" },
         { href: "/reports", label: "Reports", icon: "file" },
         { href: "/settings", label: "Settings", icon: "settings" },
       ]
     : [
         { href: "/me", label: "Overview", icon: "grid", also: ["/people", "/tasks"] },
         { href: "/clients", label: "Clients", icon: "briefcase" },
-        { href: "/plan", label: "Plan", icon: "calendar" },
+        { href: "/reports", label: "Reports", icon: "file" },
       ];
   return (
     <div className="min-h-screen">

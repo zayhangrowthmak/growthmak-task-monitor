@@ -84,9 +84,9 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <code className="block break-all rounded bg-plane p-2 text-xs">{webhookUrl}</code>
         </div>
         <div className="card p-4 space-y-2">
-          <Head title="Zoho Cliq alerts" ok={cliqConfigured()} />
-          <p className="text-sm text-ink-2">Posts automatically to <b>#{config.cliq.channel || "—"}</b> when a task turns Tight or At Risk.</p>
-          {cliqConfigured() && <form action={testCliq}><button className="btn"><Icon name="send" size={15} />Send test message</button></form>}
+          <Head title="Zoho Cliq cards" ok={cliqConfigured()} />
+          <p className="text-sm text-ink-2">Personal cards from the bot <b>{config.cliq.botName || "(set CLIQ_BOT_NAME)"}</b>: a red card to the task owner when a deliverable turns overdue (and to the reviewer if it&apos;s with someone for review), and a 09:30 morning card with each person&apos;s overdue and at-risk work. No shared channel. Each person needs the bot in their Cliq (open it once, or add it for the whole organisation).</p>
+          {cliqConfigured() && <form action={testCliq}><button className="btn"><Icon name="send" size={15} />Send me a test card</button></form>}
           <ul className="text-xs text-ink-2 space-y-1 pt-1">
             {alerts.map((a) => <li key={a.id} className="flex items-center gap-1.5" title={a.error ?? undefined}><Icon name={a.ok ? "check" : "x"} size={12} className={a.ok ? "text-goodText" : "text-crit"} label={a.ok ? "Sent" : "Failed"} /><span className="truncate">{fmtDateTime(a.sentAt)} · {a.task.name}{!a.ok && a.error ? ` — ${a.error}` : ""}</span></li>)}
           </ul>
@@ -218,15 +218,16 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       </div>
 
       <div>
-        <h2 className="text-base font-semibold mb-1 flex items-center gap-2.5"><span className="chip chip-teal" aria-hidden><Icon name="calendar" size={15} /></span>Planning & alerts</h2>
+        <h2 className="text-base font-semibold mb-1 flex items-center gap-2.5"><span className="chip chip-teal" aria-hidden><Icon name="calendar" size={15} /></span>Alerts & working days</h2>
         <form action={saveSettingsAction} className="card p-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3 text-sm">
-          <label className="block">CC on every Cliq alert
-            <input name="ccEmails" defaultValue={st.ccEmails.join(", ")} className="mt-1 w-full" />
-            <span className="text-[11px] text-ink-3">Emails, comma separated</span>
-          </label>
-          <label className="block">Tagged on the monthly report
-            <input name="reportRecipients" defaultValue={st.reportRecipients.join(", ")} className="mt-1 w-full" />
-          </label>
+          {/* No longer shown (shared channel and plan removed); kept so saving doesn't reset them */}
+          <input type="hidden" name="ccEmails" value={st.ccEmails.join(", ")} />
+          <input type="hidden" name="reportRecipients" value={st.reportRecipients.join(", ")} />
+          <input type="hidden" name="reportPostHour" value={st.reportPostHour} />
+          <input type="hidden" name="lockWorkingDay" value={st.lockWorkingDay} />
+          <input type="hidden" name="maxKeepMonths" value={st.maxKeepMonths} />
+          {st.checkinEnabled && <input type="hidden" name="checkinEnabled" value="on" />}
+          {st.digestEnabled && <input type="hidden" name="digestEnabled" value="on" />}
           <div className="flex gap-3">
             <label className="block">Quiet from
               <input type="number" min={0} max={23} name="quietStart" defaultValue={st.quietStart} className="mt-1 w-20" />
@@ -234,15 +235,15 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <label className="block">until
               <input type="number" min={0} max={23} name="quietEnd" defaultValue={st.quietEnd} className="mt-1 w-20" />
             </label>
-            <label className="block">Report post hour (1st)
-              <input type="number" min={0} max={23} name="reportPostHour" defaultValue={st.reportPostHour} className="mt-1 w-20" />
-            </label>
           </div>
           <fieldset className="space-y-1">
-            <legend className="mb-1">Cliq posts</legend>
-            <label className="flex items-center gap-2"><input type="checkbox" name="alertsEnabled" defaultChecked={st.alertsEnabled} /> Task alerts (planned deliverables, one per state change)</label>
-            <label className="flex items-center gap-2"><input type="checkbox" name="checkinEnabled" defaultChecked={st.checkinEnabled} /> Monday confidence check-in</label>
-            <label className="flex items-center gap-2"><input type="checkbox" name="digestEnabled" defaultChecked={st.digestEnabled} /> Weekday 09:00 morning digest</label>
+            <legend className="mb-1">Cliq cards</legend>
+            <label className="flex items-start gap-2"><input type="checkbox" name="alertsEnabled" defaultChecked={st.alertsEnabled} className="mt-1" /> <span>Personal cards: overdue (instant, red) and the 09:30 morning card (overdue red, at risk orange)</span></label>
+          </fieldset>
+
+          <fieldset className="space-y-1">
+            <legend className="mb-1">Cliq cards</legend>
+            <label className="flex items-start gap-2"><input type="checkbox" name="alertsEnabled" defaultChecked={st.alertsEnabled} className="mt-1" /> <span>Personal cards: overdue (instant, red) and the 09:30 morning card (overdue red, at risk orange)</span></label>
           </fieldset>
           <div className="flex flex-wrap gap-3">
             <label className="block">Plan locks at end of working day

@@ -1,255 +1,192 @@
-// v2 Cliq alerts and scheduled posts.
-import { doers } from "../people";
-//  • Real-time alerts only for PLANNED deliverables of the current month
-//  • One message per state change (Tight → At Risk → Overdue …); never the same state twice
-//  • Follow-ups (Done, back on track) go into the task's thread
-//  • 1st of month: old-task review per assignee + the monthly report with PDF
-//  • Mondays: confidence check-in · weekdays (optional): morning digest
+// Personal Cliq cards (no shared channel).
+//  • Instant: when a deliverable turns Overdue, a red card to its owner. If the task is currently
+//    assigned to someone else (sent for review / QA), that person gets a "review needed" card too.
+//  • 09:30 IST on working days: one morning card per person with their overdue (red) and
+//    at-risk (orange) deliverables, plus anything waiting on their review.
+// Owner rule: a task has one owner, who is responsible for finishing it. The owner sends it to a
+// higher authority for review by reassigning it; the reviewer reassigns it back after approval.
 import type { User } from "@prisma/client";
 import { prisma, getState, setState } from "../db";
 import { config } from "../config";
 import { getSettings } from "../settings";
-import { ccLine, enqueue, mention } from "../cliq";
-import { monthData, groupByClient, groupByPerson, previousFor, type MonthData, type Row } from "../metrics";
-import { addMonths, currentMonth, fmtDate, IST_OFFSET_MS, monthLabel, startOfIstDay, DAY } from "../time";
-import { istHour, workingDaysUntil } from "../workdays";
-import { slipLabel, STATE_META, type TaskState } from "../status";
+import { enqueue, cliqAddress, type CliqCard } from "../cliq";
+import { monthData, type MonthData, type Row, type FullTask } from "../metrics";
+import { currentMonth, fmtDate, IST_OFFSET_MS } from "../time";
+import { outsideQuietHours } from "../workdays";
+import { STATE_META } from "../status";
 
-const ALERT_STATES: TaskState[] = ["TIGHT", "AT_RISK", "OVERDUE", "BLOCKED_CLIENT", "BLOCKED_INTERNAL"];
-const TITLE: Partial<Record<TaskState, string>> = {
-  TIGHT: "[TIGHT]",
-  AT_RISK: "[AT RISK]",
-  OVERDUE: "[OVERDUE]",
-  BLOCKED_CLIENT: "[BLOCKED - CLIENT]",
-  BLOCKED_INTERNAL: "[BLOCKED - INTERNAL]",
-};
+export const MORNING = { hour: 9, minute: 30 };
+const RED_DOT = "🔴";
+const ORANGE_DOT = "🟠";
+const thumb = (k: "overdue" | "at-risk") => `${config.appUrl}/cliq/${k}.png`;
 
-const who = (r: Row) => {
-  const d = doers(r.task);
-  const owners = r.task.assignees.filter((a) => a.role === "OWNER" && !d.includes(a));
-  return (d.map((a) => mention(a.user)).join(" ") || "Unassigned") + (owners.length ? ` (owner: ${owners.map((a) => a.user.name).join(", ")})` : "");
-};
-const confText = (c: number | null) => (c === 1 ? "1 - At Risk" : c === 2 ? "2 - Watch" : c === 3 ? "3 - On Track" : "not set");
+type Person = Pick<User, "id" | "name" | "email" | "cliqEmail" | "active">;
+type Assignee = { userId: string; role: "OWNER" | "ASSIGNED" | "BOTH"; user: Person };
 
-function dueText(r: Row, now: Date, workingDays: number[]): string {
-  const due = r.task.dueDate ?? r.plannedDue;
-  if (!due) return "no due date";
-  if (r.state === "OVERDUE") return `${fmtDate(r.plannedDue ?? due)} (${r.daysLate} day${r.daysLate === 1 ? "" : "s"} overdue)`;
-  const wd = workingDaysUntil(now, due, workingDays);
-  return `${fmtDate(due)} (${wd <= 0 ? "due today" : `${wd} working day${wd === 1 ? "" : "s"} left`})`;
+/** The owner (responsible) and, when different, who the task is with right now (reviewing it). */
+export function ownerAndReviewers(t: { assignees: Assignee[] }): { owners: Person[]; reviewers: Person[] } {
+  const live = t.assignees.filter((a) => a.user.active);
+  const ownerA = live.filter((a) => a.role === "OWNER" || a.role === "BOTH");
+  const assignedA = live.filter((a) => a.role === "ASSIGNED" || a.role === "BOTH");
+  const owners = (ownerA.length ? ownerA : assignedA).map((a) => a.user);
+  const ownerIds = new Set(owners.map((u) => u.id));
+  const reviewers = assignedA.map((a) => a.user).filter((u) => !ownerIds.has(u.id));
+  return { owners, reviewers };
 }
 
-export async function alertText(r: Row, now: Date): Promise<string> {
-  const s = await getSettings();
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+function buttons(t: FullTask): CliqCard["buttons"] {
+  const b: NonNullable<CliqCard["buttons"]> = [];
+  if (t.url) b.push({ label: "Open in Zoho", type: "+", action: { type: "open.url", data: { web: t.url } } });
+  b.push({ label: "Task Monitor", action: { type: "open.url", data: { web: `${config.appUrl}/tasks/${t.id}` } } });
+  return b;
+}
+
+/** The instant red card for one task that just turned overdue. */
+export function overdueCard(r: Row, forReviewer: boolean, owners: Person[], reviewers: Person[]): CliqCard {
   const t = r.task;
-  // The team works in Zoho: the latest Zoho comment is the latest update, and the link goes to the Zoho task
-  const last = await prisma.zohoComment.findFirst({ where: { taskId: t.id }, orderBy: { at: "desc" } }).catch(() => null);
-  const lines = [
-    `${TITLE[r.state]} ${r.client} - *${t.name}*`,
-    `• Assignee: ${who(r)}`,
-    `• Task: ${t.key ?? "—"}  |  Due: ${dueText(r, now, s.workingDays)}`,
-    `• Status: ${t.zohoStatus}`,
+  const late = r.daysLate > 0 ? `${plural(r.daysLate, "day")} late` : "due date passed";
+  const fields: Record<string, string>[] = [
+    { Client: r.client },
+    { Due: fmtDate(t.dueDate ?? r.plannedDue) },
+    { Status: t.zohoStatus ?? "—" },
+    { Owner: owners.map((u) => u.name).join(", ") || "—" },
   ];
-  if (last) lines.push(`• Last comment: ${fmtDate(last.at)}, ${last.author}: "${last.text.replace(/\s+/g, " ").slice(0, 120)}"`);
-  lines.push("", `Update the task in Zoho: ${t.url ?? "—"}`, await ccLine());
-  return lines.join("\n");
+  if (reviewers.length) fields.push({ "With (review)": reviewers.map((u) => u.name).join(", ") });
+  if (t.key) fields.push({ Task: t.key });
+  return {
+    text: forReviewer
+      ? `${RED_DOT} *Overdue, waiting on your review:* ${t.name}\nIt's with you now. Approve it and assign it back to the owner, or tell them what to change.`
+      : `${RED_DOT} *Overdue:* ${t.name}`,
+    card: { title: `Overdue · ${late}`, theme: "modern-inline", thumbnail: thumb("overdue") },
+    slides: [{ type: "label", data: fields }],
+    buttons: buttons(t),
+  };
 }
 
-/** Work out each planned task's state and queue a post when it changes. */
+/** Work out each deliverable's state and send the instant overdue card when one turns overdue. */
 export async function runAlerts(now = new Date(), opts: { silentBaseline?: boolean } = {}) {
   const s = await getSettings();
   const month = currentMonth(now);
   const d = await monthData(month);
   const existing = new Map((await prisma.cliqMessage.findMany({ where: { month } })).map((m) => [m.taskId, m]));
-  const baselineKey = `cliq.v2.baseline.${month}`;
+  const baselineKey = `cliq.v3.baseline.${month}`;
   const silent = opts.silentBaseline ?? !(await getState(baselineKey));
+  // Overnight (quiet hours) the 09:30 morning card covers new overdue tasks; no separate card.
+  const quiet = outsideQuietHours(now, s.quietStart, s.quietEnd).getTime() > now.getTime();
   let queued = 0;
 
   for (const r of d.rows) {
     const prev = existing.get(r.task.id);
     const state = r.state;
-    const alertable = ALERT_STATES.includes(state);
     if (!prev) {
-      if (!alertable) continue;
       await prisma.cliqMessage.create({ data: { taskId: r.task.id, month, lastState: state } });
-      if (!silent && s.alertsEnabled) {
-        await enqueue({ kind: "alert", taskId: r.task.id, month, state, text: await alertText(r, now) });
-        queued++;
-      }
-      continue;
-    }
-    if (prev.lastState === state) continue;
-    // Same "bucket" of trouble with no change worth posting
-    if (!alertable && prev.lastState === "ON_TRACK") {
+    } else if (prev.lastState !== state) {
       await prisma.cliqMessage.update({ where: { id: prev.id }, data: { lastState: state } });
-      continue;
+    } else continue;
+    if (state !== "OVERDUE" || silent || quiet || !s.alertsEnabled) continue;
+    // At most one overdue card a day per task (e.g. if the due date flips back and forth)
+    const dayKey = `cliq.overdue.${r.task.id}.${istDay(now)}`;
+    if (await getState(dayKey)) continue;
+    await setState(dayKey, now.toISOString());
+    const { owners, reviewers } = ownerAndReviewers(r.task as never);
+    if (owners.length) {
+      await enqueue({ kind: "overdue", to: owners.map(cliqAddress), card: overdueCard(r, false, owners, reviewers), taskId: r.task.id, month, state, ignoreQuiet: true });
+      queued++;
     }
-    await prisma.cliqMessage.update({ where: { id: prev.id }, data: { lastState: state } });
-    if (silent || !s.alertsEnabled) continue;
-    if (state === "DONE" || state === "DONE_LATE") {
-      const by = doers(r.task).map((a) => mention(a.user)).join(" ") || "the team";
-      const when = r.doneAt ? fmtDate(r.doneAt) : fmtDate(now);
-      const tag = r.onTime === null ? "" : r.onTime ? " (on time)" : ` (${r.daysLate} day${r.daysLate === 1 ? "" : "s"} late)`;
-      await enqueue({ kind: "reply", taskId: r.task.id, month, state, text: `[DONE] Completed ${when} by ${by}${tag}` });
-    } else if (alertable) {
-      await enqueue({ kind: "reply", taskId: r.task.id, month, state, text: await alertText(r, now) });
-    } else if (state === "MOVED") {
-      await enqueue({ kind: "reply", taskId: r.task.id, month, state, text: `[MOVED] Due date moved to ${fmtDate(r.task.dueDate)}, outside ${monthLabel(month)}. Counts as slipped (moved) this month.` });
-    } else {
-      await enqueue({ kind: "reply", taskId: r.task.id, month, state, text: `[RESOLVED] Back on track — due ${fmtDate(r.task.dueDate)}` });
+    if (reviewers.length) {
+      await enqueue({ kind: "overdue", to: reviewers.map(cliqAddress), card: overdueCard(r, true, owners, reviewers), taskId: r.task.id, month, state, ignoreQuiet: true });
+      queued++;
     }
-    queued++;
   }
   if (silent) await setState(baselineKey, now.toISOString());
   return { queued, silent };
 }
 
-const onceKey = (kind: string, day: string) => `cliq.once.${kind}.${day}`;
-const istDay = (d: Date) => new Date(d.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
-const istDow = (d: Date) => new Date(d.getTime() + IST_OFFSET_MS).getUTCDay();
-const istDate = (d: Date) => new Date(d.getTime() + IST_OFFSET_MS).getUTCDate();
+type Item = { task: FullTask; client: string; due: Date | null; days: number };
 
-async function once(kind: string, now: Date, fn: () => Promise<void>) {
-  const key = onceKey(kind, istDay(now));
-  if (await getState(key)) return;
-  await setState(key, now.toISOString());
-  await fn();
-}
-
-/** 7.4 — one message per assignee with old open tasks, once a month. */
-export async function postOldTaskReviews(now = new Date()) {
-  const month = currentMonth(now);
-  const d = await monthData(month);
-  const plan = d.plan;
-  const decideBy = plan ? fmtDate(plan.locksAt) : "the 3rd working day";
-  const byUser = new Map<string, { user: User; items: typeof d.old }>();
-  for (const o of d.old) for (const a of doers(o.task)) {
-    const e = byUser.get(a.userId) ?? { user: a.user, items: [] };
-    e.items.push(o);
-    byUser.set(a.userId, e);
-  }
-  const cc = await ccLine();
-  for (const { user, items } of byUser.values()) {
-    const top = items.slice(0, 3).map((o) => `• ${o.task.key ?? ""} ${o.client} - ${o.task.name} (due ${fmtDate(o.task.dueDate)})`);
-    const more = items.length > 3 ? [`• ...and ${items.length - 3} more`] : [];
-    await enqueue({
-      kind: "review",
-      month,
-      text: [
-        `[MONTHLY REVIEW] Old open tasks - ${monthLabel(month)}`,
-        "",
-        `${mention(user)}, you have ${items.length} open task${items.length === 1 ? "" : "s"} from earlier months. Should we work on them this month, move them to backlog, or close them?`,
-        "",
-        ...top,
-        ...more,
-        "",
-        `Decide by: ${decideBy}  |  Review now: ${config.appUrl}/review`,
-        `Not decided by then = excluded from ${monthLabel(month).split(" ")[0]} and listed in the report.`,
-        cc,
-      ].join("\n"),
-    });
-  }
-}
-
-/** 7.5 — the monthly report summary, with the PDF attached. */
-export async function postMonthlyReport(month: string) {
-  const s = await getSettings();
-  const d = await monthData(month);
-  const m = d.metrics;
-  const prev = await previousFor(d);
-  void prev;
-  const people = await groupByPerson(d);
-  const clients = await groupByClient(d);
-  const best = people.filter((p) => p.metrics.planned >= 5).sort((a, b) => (b.metrics.delivery.value ?? 0) - (a.metrics.delivery.value ?? 0))[0];
-  const needs = clients.filter((c) => c.type === "CLIENT" && c.metrics.planned >= 3).sort((a, b) => (a.metrics.delivery.value ?? 0) - (b.metrics.delivery.value ?? 0))[0];
-  const waiting = clients.flatMap((c) => c.waiting.map((w) => ({ ...w, client: c.name }))).sort((a, b) => b.days - a.days)[0];
-  const reviews = await prisma.oldTaskReview.findMany({ where: { month } });
-  const k = (x: string) => reviews.filter((r) => r.decision === x).length;
-  const pctText = (v: number | null) => (v === null ? "—" : `${Math.round(v)}%`);
-  const text = [
-    `[MONTHLY REPORT] ${monthLabel(month)} deliverables ${s.reportRecipients.map((e) => `{@${e}}`).join(" ")}`,
-    "",
-    `• Planned: ${m.planned}  |  Completed: ${m.completed}  |  Delivery: ${pctText(m.delivery.value)} (Client ${pctText(m.client.delivery.value)}, Internal ${pctText(m.internal.delivery.value)})`,
-    `• On time: ${pctText(m.onTime.value)}  |  Slipped: ${m.slipped} (${m.slipOpen} open, ${m.slipLate} late, ${m.slipMoved} moved)`,
-    `• Waiting on client: ${m.waitingClient}${waiting ? ` (oldest: ${waiting.client} · ${waiting.row.task.name}, ${waiting.days} days)` : ""}`,
-    m.reasons.length ? `• Top slip reasons: ${m.reasons.slice(0, 3).map((r) => `${r.label} (${r.count})`).join(", ")}` : "• Top slip reasons: none recorded",
-    best ? `• Best delivery: ${best.name} ${pctText(best.metrics.delivery.value)} (${best.metrics.completed}/${best.metrics.planned})` : "",
-    needs ? `• Needs attention: ${needs.name} ${needs.metrics.completed}/${needs.metrics.planned} done${needs.metrics.waitingClient ? `, ${needs.metrics.waitingClient} waiting on client` : ""}` : "",
-    `• Old tasks: ${k("KEEP")} kept, ${k("BACKLOG")} backlog, ${k("CLOSE")} closed`,
-    "",
-    `Full report attached: Growthmak_Deliverables_${month}.pdf`,
-    `Dashboard: ${config.appUrl}/overview?month=${month}`,
-  ]
-    .filter((l) => l !== "")
-    .join("\n");
-  await enqueue({ kind: "report", month, text, fileMonth: month, ignoreQuiet: true });
-}
-
-/** Monday 09:00 — ask each assignee to confirm confidence for planned tasks due this week. */
-export async function postCheckins(now = new Date()) {
-  const d = await monthData(currentMonth(now));
-  const weekEnd = new Date(startOfIstDay(now).getTime() + 7 * DAY);
-  const by = new Map<string, { user: User; rows: Row[] }>();
+/** Each person's lists for the morning card. */
+export function morningLists(d: MonthData) {
+  const by = new Map<string, { user: Person; overdue: Item[]; atRisk: Item[]; review: (Item & { red: boolean })[] }>();
+  const slot = (u: Person) => {
+    const e = by.get(u.id) ?? { user: u, overdue: [], atRisk: [], review: [] };
+    by.set(u.id, e);
+    return e;
+  };
+  const add = (task: FullTask, client: string, kind: "overdue" | "atRisk", days: number) => {
+    const { owners, reviewers } = ownerAndReviewers(task as never);
+    const item = { task, client, due: task.dueDate, days };
+    for (const u of owners) slot(u)[kind].push(item);
+    for (const u of reviewers) slot(u).review.push({ ...item, red: kind === "overdue" });
+  };
   for (const r of d.rows) {
-    if (r.done || !r.task.dueDate || r.task.dueDate >= weekEnd) continue;
-    for (const a of doers(r.task)) {
-      const e = by.get(a.userId) ?? { user: a.user, rows: [] };
-      e.rows.push(r);
-      by.set(a.userId, e);
-    }
+    if (r.state === "OVERDUE") add(r.task, r.client, "overdue", r.daysLate);
+    else if (r.state === "AT_RISK") add(r.task, r.client, "atRisk", 0);
   }
-  for (const { user, rows } of by.values()) {
-    await enqueue({
-      kind: "checkin",
-      text: [
-        `[CONFIDENCE CHECK-IN] ${rows.length} planned deliverable${rows.length === 1 ? "" : "s"} due this week`,
-        `${mention(user)}, please set confidence (1 At Risk · 2 Watch · 3 On Track):`,
-        ...rows.slice(0, 6).map((r) => `• ${r.task.key ?? ""} ${r.client} - ${r.task.name} (due ${fmtDate(r.task.dueDate)}, now: ${confText(r.task.userConfidence)})`),
-        rows.length > 6 ? `• ...and ${rows.length - 6} more` : "",
-        `Update here: ${config.appUrl}/me`,
-      ].filter(Boolean).join("\n"),
-    });
+  // Still open from earlier months (not parked in Backlog / Closed): overdue too
+  for (const o of d.old) if (!o.decision && o.task.dueDate) add(o.task, o.client, "overdue", o.daysOverdue ?? 0);
+  for (const e of by.values()) {
+    e.overdue.sort((a, b) => b.days - a.days);
+    e.atRisk.sort((a, b) => (a.due?.getTime() ?? 0) - (b.due?.getTime() ?? 0));
+    e.review.sort((a, b) => Number(b.red) - Number(a.red) || b.days - a.days);
   }
+  return [...by.values()].filter((e) => e.overdue.length || e.atRisk.length || e.review.length);
 }
 
-/** Optional weekday 09:00 digest: due today, newly at risk, waiting on client > 7 days. */
-export async function postDigest(now = new Date()) {
-  const d = await monthData(currentMonth(now));
-  const today = istDay(now);
-  const dueToday = d.rows.filter((r) => !r.done && r.task.dueDate && istDay(r.task.dueDate) === today);
-  const risk = d.rows.filter((r) => r.state === "AT_RISK");
-  const clients = await groupByClient(d);
-  const longWait = clients.flatMap((c) => c.waiting.filter((w) => w.days > 7).map((w) => ({ ...w, client: c.name })));
-  if (!dueToday.length && !risk.length && !longWait.length) return;
-  const line = (r: Row) => `• ${r.client} - ${r.task.name} · ${who(r)}`;
-  await enqueue({
-    kind: "digest",
-    text: [
-      `[MORNING DIGEST] ${fmtDate(now)}`,
-      dueToday.length ? `Due today (${dueToday.length}):` : "",
-      ...dueToday.slice(0, 8).map(line),
-      risk.length ? `At risk (${risk.length}):` : "",
-      ...risk.slice(0, 8).map(line),
-      longWait.length ? `Waiting on client > 7 days (${longWait.length}):` : "",
-      ...longWait.slice(0, 8).map((w) => `• ${w.client} - ${w.row.task.name} (${w.days} days) · ${who(w.row)}`),
-      `Dashboard: ${config.appUrl}/overview`,
-    ].filter(Boolean).join("\n"),
-  });
+const MAX_ROWS = 8;
+const taskCell = (i: Item) => (i.task.url ? `[${i.task.name.slice(0, 70)}](${i.task.url})` : i.task.name.slice(0, 70));
+
+export function morningCard(e: ReturnType<typeof morningLists>[number], now: Date): CliqCard {
+  const first = e.user.name.split(/\s+/)[0];
+  const parts = [e.overdue.length ? `${RED_DOT} ${e.overdue.length} overdue` : "", e.atRisk.length ? `${ORANGE_DOT} ${e.atRisk.length} at risk` : "", e.review.length ? `${plural(e.review.length, "task")} waiting on your review` : ""].filter(Boolean);
+  const slides: NonNullable<CliqCard["slides"]> = [];
+  const table = (title: string, items: Item[], dueCol: (i: Item) => string) => {
+    slides.push({
+      type: "table",
+      title: items.length > MAX_ROWS ? `${title} (showing ${MAX_ROWS} of ${items.length})` : title,
+      data: { headers: ["Task", "Client", "Due"], rows: items.slice(0, MAX_ROWS).map((i) => ({ Task: taskCell(i), Client: i.client, Due: dueCol(i) })) },
+    });
+  };
+  if (e.overdue.length) table(`${RED_DOT} Overdue (${e.overdue.length})`, e.overdue, (i) => `${fmtDate(i.due)} · ${plural(i.days, "day")} late`);
+  if (e.atRisk.length) table(`${ORANGE_DOT} At risk (${e.atRisk.length})`, e.atRisk, (i) => fmtDate(i.due));
+  if (e.review.length)
+    table(`Waiting on your review (${e.review.length})`, e.review, (i) => `${(i as Item & { red: boolean }).red ? `${RED_DOT} ` : ""}${fmtDate(i.due)}`);
+  return {
+    text: `Good morning, ${first}. ${parts.join(" · ")}.`,
+    card: { title: `Your deliverables · ${fmtDate(now)}`, theme: "modern-inline", thumbnail: thumb(e.overdue.length || e.review.some((r) => r.red) ? "overdue" : "at-risk") },
+    slides,
+    buttons: [{ label: "Open my board", type: "+", action: { type: "open.url", data: { web: `${config.appUrl}/me` } } }],
+  };
 }
+
+/** 09:30 IST on working days: one card per person who has something overdue, at risk or to review. */
+export async function postMorningCards(now = new Date()) {
+  const d = await monthData(currentMonth(now));
+  let n = 0;
+  for (const e of morningLists(d)) {
+    await enqueue({ kind: "morning", to: [cliqAddress(e.user)], card: morningCard(e, now), ignoreQuiet: true });
+    n++;
+  }
+  return n;
+}
+
+const istDay = (d: Date) => new Date(d.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
+const istParts = (d: Date) => {
+  const x = new Date(d.getTime() + IST_OFFSET_MS);
+  return { dow: x.getUTCDay(), minutes: x.getUTCHours() * 60 + x.getUTCMinutes() };
+};
 
 /** Called every minute by the scheduler. */
 export async function cliqScheduleTick(now = new Date()) {
   const s = await getSettings();
-  const h = istHour(now);
-  const dow = istDow(now);
-  const date = istDate(now);
-  const workday = s.workingDays.includes(dow);
-  if (date === 1 && h >= s.reportPostHour) {
-    await once("monthly-report", now, () => postMonthlyReport(addMonths(currentMonth(now), -1)));
-  }
-  // Paused: the Monday confidence check-in and the 1st-of-month old-task review asked the team to act
-  // in the dashboard, which they no longer use (postCheckins / postOldTaskReviews are kept for later).
-  if (s.digestEnabled && workday && h >= 9) await once("digest", now, () => postDigest(now));
+  if (!s.alertsEnabled) return;
+  const { dow, minutes } = istParts(now);
+  if (!s.workingDays.includes(dow) || minutes < MORNING.hour * 60 + MORNING.minute) return;
+  const key = `cliq.once.morning.${istDay(now)}`;
+  if (await getState(key)) return;
+  await setState(key, now.toISOString());
+  await postMorningCards(now);
 }
 
 export { STATE_META };
