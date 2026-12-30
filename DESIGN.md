@@ -27,3 +27,6 @@ Every calendar day is a tick (weekends dimmed); each deliverable due that month 
 
 ## Motion
 150–200ms colour/transform transitions, one easing `cubic-bezier(.22,1,.36,1)`; numbers count up once; skeleton on route change; everything rests under reduced motion.
+
+## Contract map (`components/BranchView.tsx`)
+A near full-screen sheet over the app (8–12px margin, dimmed page behind) with a top bar: Back (also Esc), title and summary, status key, Branch all / Fold all / back-to-contract. The canvas is the page ground with a faint dot grid; drag the empty background to pan (mouse and pen; touch scrolls). Cards are plain surfaces with a small kind label (Obligation, Parent task, Subtask); kinds are not colour-coded. Lines are quiet ink curves; the lines touching the open card turn blue. Status dots: blue completed, ink in progress, red overdue task, grey not started.
