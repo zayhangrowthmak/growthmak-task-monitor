@@ -1,3 +1,4 @@
+import { cache } from "react";
 // Monthly Plan: the deliverables the team committed to for a month.
 // Every monthly number, alert and the report is measured against the Plan.
 //
@@ -22,7 +23,8 @@ const inMonth = (d: Date | null | undefined, month: string) => {
 };
 
 /** Parked = moved to Backlog / Closed, in Zoho or by a review decision still waiting on Zoho. */
-export async function parkedTaskIds(): Promise<Set<string>> {
+export const parkedTaskIds = cache(parkedTaskIdsNow);
+async function parkedTaskIdsNow(): Promise<Set<string>> {
   const decisions = await prisma.oldTaskReview.findMany({ where: { decision: { in: ["BACKLOG", "CLOSE"] } }, select: { taskId: true } });
   if (!decisions.length) return new Set();
   const ids = decisions.map((d) => d.taskId);

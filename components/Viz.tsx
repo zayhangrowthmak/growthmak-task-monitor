@@ -100,7 +100,7 @@ export function PartsLegend({ parts }: { parts: { label: string; value: number; 
 /** A status word with its icon: the colour never carries the meaning alone. */
 export function ToneTag({ tone, children }: { tone: Tone; children: ReactNode }) {
   return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold ${TONE[tone].text}`}>
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium ${TONE[tone].text}`}>
       <Icon name={TONE[tone].icon} size={12} />
       {children}
     </span>
@@ -149,9 +149,9 @@ export function PaceBand({
     <section aria-label="Month pace" className="card mt-5 p-4 sm:p-5">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div className="flex items-center gap-4">
-          <span className="chip hidden h-12 w-12 rounded-xl sm:inline-flex" aria-hidden><Icon name="target" size={24} /></span>
+          
           <div className="flex items-baseline gap-3">
-          <CountUp value={pct} suffix="%" className="text-5xl font-semibold tracking-tight" />
+          <CountUp value={pct} suffix="%" className="text-5xl font-medium tracking-tight" />
           <div className="text-sm leading-tight">
             <div className="font-medium">delivered</div>
             <div className="num text-ink-2">{completed} of {planned} planned</div>
@@ -167,8 +167,8 @@ export function PaceBand({
       <div className="mt-4">
         <Meter
           value={pct}
-          tone={p.tone}
-          height={14}
+          color="rgb(var(--brand))"
+          height={10}
           extra={inReview ? { value: reviewPct, label: "in review" } : undefined}
           marker={live ? { at: frac * 100, label: "Today" } : undefined}
           label={`${Math.round(pct)}% of planned deliverables delivered${live ? `, ${Math.round(frac * 100)}% of the month's working days gone` : ""}`}
@@ -176,15 +176,15 @@ export function PaceBand({
         <div className="relative mt-2 h-4 text-[11px] text-ink-3">
           <span className="absolute left-0">0</span>
           {live && (
-            <span className="drop absolute -translate-x-1/2 whitespace-nowrap font-semibold text-ink" style={css({ left: `${Math.min(92, Math.max(8, frac * 100))}%`, "--d": "500ms" })}>
+            <span className="drop absolute -translate-x-1/2 whitespace-nowrap font-medium text-ink" style={css({ left: `${Math.min(92, Math.max(8, frac * 100))}%`, "--d": "500ms" })}>
               Today · {Math.round(frac * 100)}% of month
             </span>
           )}
           <span className="absolute right-0 num">{planned}</span>
         </div>
         <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2">
-          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-3 rounded-full" style={{ background: TONE[p.tone].fill }} aria-hidden />Delivered</span>
-          {inReview > 0 && <span className="inline-flex items-center gap-1.5 num"><span className="h-2 w-3 rounded-full" style={{ background: `color-mix(in srgb, ${TONE[p.tone].fill} 42%, transparent)` }} aria-hidden />{inReview} in review</span>}
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-3 rounded-full" style={{ background: "rgb(var(--brand))" }} aria-hidden />Delivered</span>
+          {inReview > 0 && <span className="inline-flex items-center gap-1.5 num"><span className="h-2 w-3 rounded-full" style={{ background: "rgb(var(--brand) / .42)" }} aria-hidden />{inReview} in review</span>}
           {live && <span className="inline-flex items-center gap-1.5"><span className="h-3 w-0.5 rounded-full bg-ink" aria-hidden />Where {who} should be by today</span>}
         </div>
       </div>

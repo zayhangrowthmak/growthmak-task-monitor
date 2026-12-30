@@ -87,7 +87,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Team overview · {picked === ALL ? label : label}</h1>
+          <h1 className="text-[28px] font-medium leading-tight tracking-[-0.01em]">Team overview · {picked === ALL ? label : label}</h1>
           <div className="text-xs text-ink-3 mt-1">
             {planLine} · {d.live ? <span className="inline-flex items-center gap-1.5"><span className="live-dot" aria-hidden />Live</span> : "Month closed"} · Last Zoho sync {lastSync ? fmtDateTime(new Date(lastSync)) : "not yet"}
           </div>
@@ -121,13 +121,13 @@ export default async function Overview({ searchParams }: { searchParams: Promise
             <Kpi vs={vs} label="Unplanned work" icon="zap" tone="brand" value={String(m.unplannedDone)} sub="done, not in the plan" delta={dl(m.unplannedDone, prev?.unplannedDone)} unit="tasks" />
           </div>
 
-          <div className="mt-4 grid gap-4 lg:grid-cols-[1.1fr_1fr]">
+          <div className="mt-4 grid items-start gap-4 lg:grid-cols-[1.1fr_1fr]">
             <div className="card p-4">
               <CardTitle icon="sparkles" tone="teal">What stands out</CardTitle>
               <ul className="space-y-2">
                 {insights.map((i, k) => (
                   <li key={k} className="flex gap-2 text-sm">
-                    <Icon name={toneIcon[i.tone]} size={14} className={`${toneStyle[i.tone]} mt-[3px]`} />
+                    <span aria-hidden className={`mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full ${i.tone === "crit" ? "bg-crit" : "bg-ink-3/60"}`} />
                     <span>{i.text}</span>
                   </li>
                 ))}
@@ -201,12 +201,12 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                     </td>
                     <td className="num">{p.metrics.planned}</td>
                     <td className="num">{p.metrics.completed}</td>
-                    <td><div className="flex items-center gap-2 min-w-32"><Bar value={p.metrics.delivery.value ?? 0} color={p.metrics.delivery.small ? "rgb(var(--ink-3))" : TONE[paceTone(p.metrics.completed, p.metrics.planned, d.live ? elapsed.done / elapsed.total : 1).tone].fill} delay={idx * 60} /><PctText p={p.metrics.delivery} className="text-xs whitespace-nowrap" /></div></td>
+                    <td><div className="flex items-center gap-2 min-w-32"><Bar value={p.metrics.delivery.value ?? 0} color={p.metrics.delivery.small ? "rgb(var(--ink-3))" : "rgb(var(--brand))"} delay={idx * 60} /><PctText p={p.metrics.delivery} className="text-xs whitespace-nowrap" /></div></td>
                     <td className="text-xs whitespace-nowrap"><PctText p={p.metrics.onTime} /></td>
-                    <td className={`num ${p.personSlipped ? "text-crit font-semibold" : ""}`}>{p.personSlipped}</td>
+                    <td className={`num ${p.personSlipped ? "font-medium" : "text-ink-3"}`}>{p.personSlipped}</td>
                     <td className="num">{p.metrics.waitingClient}</td>
                     <td className="num">{p.metrics.unplannedDone}</td>
-                    <td className={`num ${p.metrics.oldPending ? "text-warnText font-semibold" : ""}`}>{d.live ? p.metrics.oldPending : "—"}</td>
+                    <td className={`num ${p.metrics.oldPending ? "" : "text-ink-3"}`}>{d.live ? p.metrics.oldPending : "—"}</td>
                     <td className="num">{overallBy.get(p.userId) ? `${overallBy.get(p.userId)}/5` : "—"}</td>
                   </tr>
                 ))}
@@ -220,19 +220,19 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           <SectionTitle icon="briefcase" right={<Link href={`/clients?month=${month}`} className="text-xs text-brand hover:underline">Clients page <Icon name="arrowRight" size={14} className="inline -mt-0.5" /></Link>}>By client</SectionTitle>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 min-[1860px]:grid-cols-4">
             {clients.map((c) => (
-              <Link key={c.name} href={`/clients?month=${month}#${encodeURIComponent(c.name)}`} className="card lift p-4 hover:border-brand">
+              <Link key={c.name} href={`/clients?month=${month}#${encodeURIComponent(c.name)}`} className="card lift p-5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold truncate">{c.name}</span>
+                  <span className="font-medium truncate">{c.name}</span>
                   <ClientTypeBadge type={c.type} />
                 </div>
                 <div className="mt-3 flex items-center gap-2">
-                  <Bar value={c.metrics.delivery.value ?? 0} color={c.metrics.delivery.small ? "rgb(var(--ink-3))" : TONE[paceTone(c.metrics.completed, c.metrics.planned, d.live ? elapsed.done / elapsed.total : 1).tone].fill} />
-                  <PctText p={c.metrics.delivery} className="text-sm font-semibold whitespace-nowrap" />
+                  <Bar value={c.metrics.delivery.value ?? 0} color={c.metrics.delivery.small ? "rgb(var(--ink-3))" : "rgb(var(--brand))"} />
+                  <PctText p={c.metrics.delivery} className="text-sm font-medium whitespace-nowrap" />
                 </div>
                 <div className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-ink-2 num">
                   <span>{c.metrics.planned} planned</span>
                   <span>{c.metrics.completed} done</span>
-                  <span className={c.metrics.slipped ? "text-crit font-semibold" : ""}>{c.metrics.slipped} slipped</span>
+                  <span className={c.metrics.slipped ? "text-ink" : ""}>{c.metrics.slipped} slipped</span>
                   <span>{c.metrics.waitingClient} waiting on client</span>
                 </div>
               </Link>

@@ -47,18 +47,18 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const webhookUrl = `${config.appUrl}/api/webhooks/zoho?secret=${config.zoho.webhookSecret ? "••••••" : "<set ZOHO_WEBHOOK_SECRET>"}`;
   const Ok = ({ ok }: { ok: boolean }) => (
-    <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${ok ? "bg-good/10 text-goodText" : "bg-crit/10 text-crit"}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${ok ? "bg-good/10 text-goodText" : "bg-crit/10 text-crit"}`}>
       <Icon name={ok ? "check" : "x"} size={12} />
       {ok ? "Ready" : "Not set up"}
     </span>
   );
   const Head = ({ title, ok }: { title: string; ok: boolean }) => (
-    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1"><h2 className="font-semibold">{title}</h2><Ok ok={ok} /></div>
+    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1"><h2 className="font-medium">{title}</h2><Ok ok={ok} /></div>
   );
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+      <h1 className="text-[28px] font-medium leading-tight tracking-[-0.01em]">Settings</h1>
       {sp.zoho === "connected" && <div className="card p-3 text-sm text-goodText">Zoho Projects connected. The first sync has started.</div>}
       {sp.mail === "connected" && <div className="card p-3 text-sm text-goodText">Zoho Mail connected. Feedback will now be emailed to {config.mail.feedbackTo}.</div>}
       {sp.mail === "no_refresh_token" && <div className="card p-3 text-sm text-crit">Zoho didn&apos;t return a refresh token for Mail. Remove the app's access in Zoho Accounts → Connected Apps, then connect again.</div>}
@@ -100,7 +100,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
 
       <div>
         <div className="flex items-end justify-between mb-1">
-          <h2 className="text-base font-semibold flex items-center gap-2.5"><span className="chip" aria-hidden><Icon name="mail" size={15} /></span>Feedback</h2>
+          <h2 className="text-base font-medium flex items-center gap-2.5">Feedback</h2>
           <span className="text-xs text-ink-3">{feedback.length ? `Latest ${feedback.length}` : ""}</span>
         </div>
         <p className="text-sm text-ink-2 mb-3">Everything sent from the Feedback button. Each one is also emailed to {config.mail.feedbackTo}.</p>
@@ -108,7 +108,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           {feedback.map((f) => (
             <details key={f.id} className="p-3 text-sm">
               <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="rounded bg-plane border border-line px-1.5 py-0.5 text-[11px] font-semibold">{feedbackLabel(f.type)}</span>
+                <span className="rounded bg-plane border border-line px-1.5 py-0.5 text-[11px] font-medium">{feedbackLabel(f.type)}</span>
                 <span className="font-medium">{f.subject}</span>
                 <span className="text-xs text-ink-2">{f.userName}</span>
                 <span className="ml-auto text-xs text-ink-3">{fmtDateTime(f.createdAt)} · {f.emailed ? <span className="text-goodText">emailed</span> : <span className="text-crit" title={f.emailError ?? ""}>not emailed</span>}</span>
@@ -122,7 +122,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       </div>
 
       <div>
-        <h2 className="text-base font-semibold mb-1 flex items-center gap-2.5"><span className="chip" aria-hidden><Icon name="briefcase" size={15} /></span>Client mapping</h2>
+        <h2 className="text-base font-medium mb-1 flex items-center gap-2.5">Client mapping</h2>
         <p className="text-sm text-ink-2 mb-3">Client name and type come from each Zoho project (a &quot;Client&quot; / &quot;Client Type&quot; custom field, or a <code>client:Name</code> tag). A task tagged <code>client:Name</code> is counted under that client even if it sits in an internal project. Use an override only to fix a mishap.</p>
         <div className="card overflow-x-auto">
           <table className="tbl w-full">
@@ -153,7 +153,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
 
       <div className="grid gap-4 2xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div>
-          <h2 className="text-base font-semibold mb-3 flex items-center gap-2.5"><span className="chip chip-teal" aria-hidden><Icon name="users" size={15} /></span>People & access</h2>
+          <h2 className="text-base font-medium mb-3 flex items-center gap-2.5">People & access</h2>
           <div className="card overflow-x-auto">
             <table className="tbl w-full">
               <thead><tr><th>Name</th><th>Email</th><th>Access</th><th></th></tr></thead>
@@ -165,7 +165,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
                     <td className="max-w-[16rem] truncate text-xs text-ink-2" title={u.email}>{u.email}</td>
                     <td>
                       {config.adminEmails.includes(u.email.toLowerCase()) ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand-dark"><Icon name="settings" size={12} />Manager{u.id === me.id ? " (you)" : ""}</span>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-medium text-brand-dark"><Icon name="settings" size={12} />Manager{u.id === me.id ? " (you)" : ""}</span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-xs text-ink-2"><Icon name="eye" size={12} />Member · view only</span>
                       )}
@@ -204,7 +204,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           )}
         </div>
         <div>
-          <h2 className="text-base font-semibold mb-3 flex items-center gap-2.5"><span className="chip" aria-hidden><Icon name="refresh" size={15} /></span>Recent jobs</h2>
+          <h2 className="text-base font-medium mb-3 flex items-center gap-2.5">Recent jobs</h2>
           <div className="card divide-y divide-line">
             {logs.map((l) => (
               <div key={l.id} className="flex items-start justify-between gap-3 p-3 text-sm">
@@ -218,7 +218,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       </div>
 
       <div>
-        <h2 className="text-base font-semibold mb-1 flex items-center gap-2.5"><span className="chip chip-teal" aria-hidden><Icon name="calendar" size={15} /></span>Alerts & working days</h2>
+        <h2 className="text-base font-medium mb-1 flex items-center gap-2.5">Alerts & working days</h2>
         <form action={saveSettingsAction} className="card p-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3 text-sm">
           {/* No longer shown (shared channel and plan removed); kept so saving doesn't reset them */}
           <input type="hidden" name="ccEmails" value={st.ccEmails.join(", ")} />
@@ -280,7 +280,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div>
-          <h2 className="text-base font-semibold mb-1 flex items-center gap-2.5"><span className="chip" aria-hidden><Icon name="message" size={15} /></span>Cliq mapping</h2>
+          <h2 className="text-base font-medium mb-1 flex items-center gap-2.5">Cliq mapping</h2>
           <p className="text-sm text-ink-2 mb-3">Alerts @mention people by their Zoho email. If someone&apos;s Cliq address is different, set it here.</p>
           <div className="card divide-y divide-line">
             {users.filter((u) => u.active).map((u) => (
@@ -295,7 +295,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           </div>
         </div>
         <div>
-          <h2 className="text-base font-semibold mb-1 flex items-center gap-2.5"><span className="chip chip-teal" aria-hidden><Icon name="history" size={15} /></span>Recurring deliverables</h2>
+          <h2 className="text-base font-medium mb-1 flex items-center gap-2.5">Recurring deliverables</h2>
           <p className="text-sm text-ink-2 mb-3">Monthly retainer work (e.g. &quot;Google Ads Maintenance&quot;, &quot;4 Blogs&quot;). Any task in the project whose name contains the title is always planned.</p>
           <form action={addRecurring} className="card p-3 flex flex-wrap gap-2 text-sm">
             <select name="projectId" required defaultValue="" className="min-w-44">
@@ -325,7 +325,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       </div>
 
       <div>
-        <h2 className="text-base font-semibold mb-3 flex items-center gap-2.5"><span className="chip" aria-hidden><Icon name="file" size={15} /></span>Audit log</h2>
+        <h2 className="text-base font-medium mb-3 flex items-center gap-2.5">Audit log</h2>
         <div className="card divide-y divide-line">
           {auditRows.map((a) => (
             <div key={a.id} className="grid gap-x-4 gap-y-0.5 p-3 text-sm sm:grid-cols-[9.5rem_minmax(0,1fr)]">

@@ -9,7 +9,21 @@ import { normalizeProject, normalizeTask, type NormPerson, type NormTask } from 
 import { refreshConfidence } from "../jobs/confidence";
 import { acquireLock, releaseLock } from "../lock";
 
-async function upsertPerson(p: NormPerson): Promise<string | null> {
+// The same few people appear on every task: remember them for a few minutes instead of
+// writing each person once per task (thousands of queries per full sync).
+let personMemo = { at: 0, map: new Map<string, Promise<string | null>>() };
+function upsertPerson(p: NormPerson): Promise<string | null> {
+  if (Date.now() - personMemo.at > 10 * 60_000) personMemo = { at: Date.now(), map: new Map() };
+  const key = `${p.email?.toLowerCase() ?? ""}|${p.zohoUserId ?? ""}|${p.name ?? ""}`;
+  let hit = personMemo.map.get(key);
+  if (!hit) {
+    hit = upsertPersonNow(p).catch((e) => { personMemo.map.delete(key); throw e; });
+    personMemo.map.set(key, hit);
+  }
+  return hit;
+}
+
+async function upsertPersonNow(p: NormPerson): Promise<string | null> {
   const email = p.email?.toLowerCase();
   if (!email) {
     // User-type custom fields may carry only an id and a name: match an existing person, never create one

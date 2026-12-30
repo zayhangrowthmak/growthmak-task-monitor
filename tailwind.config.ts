@@ -24,7 +24,10 @@ export default {
         crit: "#d03b3b",
         blockedText: v("blocked-text"),
       },
-      fontFamily: { sans: ["system-ui", "-apple-system", '"Segoe UI"', "sans-serif"] },
+      fontFamily: {
+        sans: ["var(--font-geist-sans)", "system-ui", "-apple-system", '"Segoe UI"', "sans-serif"],
+        mono: ["var(--font-geist-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
+      },
     },
   },
   plugins: [],

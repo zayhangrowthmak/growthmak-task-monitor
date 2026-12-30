@@ -119,11 +119,11 @@ export function ContractBlock({ c, open = false }: { c: Contract & { matchedBy?:
         {/* obligation progress */}
         <div className="mt-3">
           <div className="flex h-2 overflow-hidden rounded-full bg-line" role="img" aria-label={`${s.done} of ${s.total} obligations completed, ${s.active} in progress`}>
-            <div className="h-full shrink-0 bg-good" style={{ width: `${pct(s.done)}%` }} />
+            <div className="h-full shrink-0 bg-ink/70" style={{ width: `${pct(s.done)}%` }} />
             <div className="h-full shrink-0 bg-brand" style={{ width: `${pct(s.active)}%` }} />
           </div>
           <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-ink-2">
-            <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-good" />{s.done} completed</span>
+            <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-ink/70" />{s.done} completed</span>
             <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-brand" />{s.active} in progress</span>
             <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-line" />{s.total - s.done - s.active} not started or scheduled</span>
             {s.attention > 0 && <span className="inline-flex items-center gap-1 font-semibold text-crit"><Icon name="alert" size={11} />{s.attention} with an overdue task</span>}

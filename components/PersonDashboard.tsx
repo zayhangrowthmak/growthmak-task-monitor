@@ -18,7 +18,7 @@ import { Meter, SplitBar, PartsLegend, PaceBand, paceTone, onTimeTone } from "./
 export const suggestScore = (v: number | null) => (v === null ? null : v >= 90 ? 5 : v >= 75 ? 4 : v >= 60 ? 3 : v >= 40 ? 2 : 1);
 
 const TABS = [
-  { key: "plan", label: "This month's plan" },
+  { key: "plan", label: "Due this month" },
   { key: "unplanned", label: "Unplanned" },
   { key: "old", label: "Old open tasks" },
   { key: "backlog", label: "Backlog" },
@@ -65,10 +65,10 @@ export async function PersonDashboard({ person, viewer, sp, basePath }: { person
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{own && !admin ? "Your overview" : person.name} · {label}</h1>
+          <h1 className="text-[28px] font-medium leading-tight tracking-[-0.01em]">{own && !admin ? "Your overview" : person.name} · {label}</h1>
           {!admin && !own && <div className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-brand-soft px-2 py-0.5 text-xs font-medium text-brand-dark"><Icon name="eye" size={12} />Viewing {person.name.split(" ")[0]}&apos;s board · view only</div>}
           <div className="text-xs text-ink-3 mt-1">
-            {d.virtual ? "No stored plan for this month — planned = due in the month" : d.plan?.status === "DRAFT" ? `Planning window — plan locks ${fmtDate(d.plan.locksAt)}` : `Plan locked ${fmtDate(d.plan?.lockedAt)}`}
+            {`${d.metrics.planned} deliverable${d.metrics.planned === 1 ? "" : "s"} due this month`}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -106,7 +106,7 @@ export async function PersonDashboard({ person, viewer, sp, basePath }: { person
 
       {showReview && <div className="mt-4 card p-4">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5"><span className="chip chip-teal" aria-hidden><Icon name="target" size={15} /></span><h2 className="text-sm font-semibold">Monthly review · {monthLabel(month)}</h2></div>
+          <div className="flex items-center gap-2.5"><h2 className="text-sm font-medium">Monthly review · {monthLabel(month)}</h2></div>
           {review && <span className="text-xs text-ink-3">by {review.reviewer.name}, {fmtDateTime(review.updatedAt)}</span>}
         </div>
         {admin ? (
@@ -122,7 +122,7 @@ export async function PersonDashboard({ person, viewer, sp, basePath }: { person
               ] as const).map(([name, labelText, sug, cur]) => (
                 <label key={name} className="flex flex-col text-sm">
                   <span className="text-ink-2">{labelText}</span>
-                  <select name={name} defaultValue={cur ?? sug ?? ""} className="mt-1 w-full font-semibold">
+                  <select name={name} defaultValue={cur ?? sug ?? ""} className="mt-1 w-full font-medium">
                     <option value="">—</option>
                     {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} / 5</option>)}
                   </select>
@@ -160,7 +160,7 @@ export async function PersonDashboard({ person, viewer, sp, basePath }: { person
           {TABS.map((t) => {
             const n = t.key === "plan" ? d.rows.length : t.key === "unplanned" ? d.unplannedOpen.length + d.unplannedDone.length : t.key === "old" ? d.old.length : t.key === "assigned" ? d.delegated.length : d.backlog.length;
             return (
-              <Link key={t.key} href={qs({ tab: t.key, task: undefined })} role="tab" aria-selected={tab === t.key} className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1 transition-colors max-sm:py-2 ${tab === t.key ? "bg-brand-soft text-brand-dark font-medium" : "text-ink-2 hover:text-ink hover:bg-plane"}`}>
+              <Link key={t.key} href={qs({ tab: t.key, task: undefined })} role="tab" aria-selected={tab === t.key} className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1 transition-colors max-sm:py-2 ${tab === t.key ? "bg-field text-ink font-medium shadow-[inset_0_0_0_1px_rgb(var(--line))]" : "text-ink-2 hover:text-ink hover:bg-plane"}`}>
                 {t.label} <span className="text-ink-3 num">{n}</span>
               </Link>
             );
@@ -168,8 +168,8 @@ export async function PersonDashboard({ person, viewer, sp, basePath }: { person
         </div></div>
         {(tab === "plan" || tab === "unplanned" || tab === "assigned") && (
           <div className="flex rounded-lg border border-line bg-field p-0.5 text-sm">
-            <Link href={qs({ view: "kanban" })} className={`rounded-md px-3 py-1 ${view === "kanban" ? "bg-brand-soft text-brand-dark font-medium" : "text-ink-2"}`}>Kanban</Link>
-            <Link href={qs({ view: "list" })} className={`rounded-md px-3 py-1 ${view === "list" ? "bg-brand-soft text-brand-dark font-medium" : "text-ink-2"}`}>List</Link>
+            <Link href={qs({ view: "kanban" })} className={`rounded-md px-3 py-1 ${view === "kanban" ? "bg-field text-ink font-medium shadow-[inset_0_0_0_1px_rgb(var(--line))]" : "text-ink-2"}`}>Kanban</Link>
+            <Link href={qs({ view: "list" })} className={`rounded-md px-3 py-1 ${view === "list" ? "bg-field text-ink font-medium shadow-[inset_0_0_0_1px_rgb(var(--line))]" : "text-ink-2"}`}>List</Link>
           </div>
         )}
       </div>

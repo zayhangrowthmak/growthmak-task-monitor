@@ -19,14 +19,14 @@ export function MainNav({ items }: { items: NavItem[] }) {
             key={n.href}
             href={n.href}
             aria-current={active ? "page" : undefined}
-            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors max-sm:min-h-[40px] ${
-              active ? "bg-brand-soft text-brand-dark" : "text-ink-2 hover:bg-plane hover:text-ink"
+            className={`inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-sm transition-colors max-sm:min-h-[40px] ${
+              active ? "bg-field text-ink shadow-[inset_0_0_0_1px_rgb(var(--line))]" : "text-ink-2 hover:bg-field/60 hover:text-ink"
             }`}
           >
-            <Icon name={n.icon} size={15} className={active ? "" : "opacity-80"} />
+            <Icon name={n.icon} size={16} className={active ? "text-ink-2" : "text-ink-3"} />
             {n.label}
             {!!n.count && (
-              <span className="num min-w-[18px] rounded-full bg-crit px-1.5 text-center text-[11px] font-semibold leading-[18px] text-white" aria-label={`${n.count} waiting`}>
+              <span className="num min-w-[18px] rounded-full bg-crit px-1.5 text-center text-[11px] font-medium leading-[18px] text-white" aria-label={`${n.count} waiting`}>
                 {n.count}
               </span>
             )}

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
-import { Meter, ratioTone, onTimeTone } from "@/components/Viz";
+import { Meter } from "@/components/Viz";
 import { peopleLabel } from "@/lib/people";
 import { requireUser } from "@/lib/auth";
 import { ALL, monthData, groupByClient, type FullTask } from "@/lib/metrics";
@@ -24,8 +24,8 @@ function ClientContracts({ name, book }: { name: string; book: ContractBook }) {
   return (
     <div className="mt-4">
       <div className="mb-2 flex items-center gap-2">
-        <span className="chip chip-teal" aria-hidden><Icon name="file" size={15} /></span>
-        <h3 className="text-sm font-semibold">Contract{list.length === 1 ? "" : "s"}</h3>
+        
+        <h3 className="text-sm font-medium">Contract{list.length === 1 ? "" : "s"}</h3>
         {list.length > 0 && <span className="text-xs text-ink-3">from Zoho Contracts · {book.source === "zoho" ? `read ${book.asOf}` : `saved copy of ${book.asOf}`}</span>}
       </div>
       {list.length ? <div className="grid gap-3 2xl:grid-cols-2">{list.map((c) => <ContractBlock key={c.slug} c={c} />)}</div> : <NoContract />}
@@ -33,12 +33,19 @@ function ClientContracts({ name, book }: { name: string; book: ContractBook }) {
   );
 }
 
-async function clientTrend(name: string, month: string, tasks: FullTask[]) {
-  const out: { label: string; value: number | null; d: number }[] = [];
+/** Six months of delivery per client, computed once for all clients (not once per client). */
+async function clientTrends(month: string, tasks: FullTask[]) {
+  const out = new Map<string, { label: string; value: number | null; d: number }[]>();
   for (let i = 5; i >= 0; i--) {
     const mo = addMonths(month, -i);
-    const c = (await groupByClient(await monthData(mo, { tasks }))).find((x) => x.name === name);
-    out.push({ label: monthLabel(mo, true).split(" ")[0], value: c?.metrics.delivery.value ?? null, d: c?.metrics.planned ?? 0 });
+    const label = monthLabel(mo, true).split(" ")[0];
+    const byName = new Map((await groupByClient(await monthData(mo, { tasks, light: true }))).map((c) => [c.name, c]));
+    for (const name of new Set([...out.keys(), ...byName.keys()])) {
+      const c = byName.get(name);
+      const arr = out.get(name) ?? Array.from({ length: 5 - i }, (_, k) => ({ label: monthLabel(addMonths(month, -5 + k), true).split(" ")[0], value: null, d: 0 }));
+      arr.push({ label, value: c?.metrics.delivery.value ?? null, d: c?.metrics.planned ?? 0 });
+      out.set(name, arr);
+    }
   }
   return out;
 }
@@ -102,9 +109,9 @@ const SHOWS = [
 
 function ActivePill({ active }: { active: boolean }) {
   return active ? (
-    <span className="inline-flex items-center gap-1 rounded-full bg-good/15 px-2 py-0.5 text-[10px] font-semibold text-goodText"><span className="h-1.5 w-1.5 rounded-full bg-good" />Active</span>
+    <span className="text-xs text-ink-2">Active</span>
   ) : (
-    <span className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[10px] font-semibold text-ink-3"><span className="h-1.5 w-1.5 rounded-full bg-ink-3" />Not active</span>
+    <span className="text-xs text-ink-3">Not active</span>
   );
 }
 
@@ -130,8 +137,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
   // This month's numbers (not needed for the all-time view)
   const d = allTime ? null : await monthData(month);
   const clients = d ? (await groupByClient(d)).filter((c) => listedNames.has(c.name) || !directory.some((x) => x.name === c.name)) : [];
-  const trends = new Map<string, Awaited<ReturnType<typeof clientTrend>>>();
-  if (d && view === "cards") for (const c of clients) trends.set(c.name, await clientTrend(c.name, month, d.tasks));
+  const trends = d && view === "cards" ? await clientTrends(month, d.tasks) : new Map<string, { label: string; value: number | null; d: number }[]>();
   const byName = new Map(clients.map((c) => [c.name, c]));
   const others = listed.filter((c) => !byName.has(c.name));
   const book = await contractBook();
@@ -145,13 +151,13 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
     if (sh !== "active") p.set("show", sh);
     return `/clients?${p.toString()}`;
   };
-  const tab = (on: boolean) => `inline-flex items-center gap-1.5 rounded-md px-3 py-1 max-sm:py-2 ${on ? "bg-brand-soft font-medium text-brand-dark" : "text-ink-2 hover:bg-plane hover:text-ink"}`;
+  const tab = (on: boolean) => `inline-flex items-center gap-1.5 rounded-md px-3 py-1 max-sm:py-2 ${on ? "bg-field font-medium text-ink shadow-[inset_0_0_0_1px_rgb(var(--line))]" : "text-ink-2 hover:bg-plane hover:text-ink"}`;
 
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Clients · {label}</h1>
+          <h1 className="text-[28px] font-medium leading-tight tracking-[-0.01em]">Clients · {label}</h1>
           <p className="text-sm text-ink-2 mt-1">
             Every client we have a Zoho project for. Active means at least one of their projects is live in Zoho Projects. Pick a month to see that month&apos;s deliverables, or All time for the full list.
           </p>
@@ -187,12 +193,11 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
                 <li key={c.name}>
                   <Link
                     href={`${link({ view: "cards" })}#${anchor(c.name)}`}
-                    className={`lift flex h-full flex-col items-center gap-1.5 rounded-xl border border-line bg-surface px-2 py-2.5 text-center hover:border-brand/50 ${c.active ? "" : "opacity-75"}`}
+                    className={`lift flex h-full flex-col items-center gap-1.5 rounded-xl border border-line bg-surface px-2 py-2.5 text-center ${c.active ? "" : "opacity-60"}`}
                     title={`${c.name} · ${c.active ? "active" : "not active"} · ${c.total} tasks all time, ${c.open} open`}
                   >
                     <span className="relative">
                       <ClientMark name={c.name} size={38} />
-                      <span aria-hidden className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-surface ${c.active ? "bg-good" : "bg-ink-3"}`} />
                     </span>
                     <span className="line-clamp-2 text-[13px] font-medium leading-tight">{c.name}</span>
                     <span className="mt-auto flex flex-wrap items-center justify-center gap-1 text-[11px] text-ink-3">
@@ -206,8 +211,8 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
                       )}
                     </span>
                     {contracts.length > 0 && (
-                      <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${late ? "bg-crit/10 text-crit" : "bg-brand-soft text-brand-dark"}`} title={`${contracts.length} contract(s), ${obl} obligations${late ? `, ${late} with an overdue task` : ""}`}>
-                        <Icon name="file" size={10} />{contracts.length}{late ? <><Icon name="alert" size={10} className="ml-1" />{late}</> : null}
+                      <span className="mono inline-flex items-center gap-1.5 text-[11px] text-ink-3" title={`${contracts.length} contract(s), ${obl} obligations${late ? `, ${late} with an overdue task` : ""}`}>
+                        <Icon name="file" size={12} />{contracts.length}{late ? <><span aria-hidden className="ml-1 h-1.5 w-1.5 rounded-full bg-crit" />{late}</> : null}
                       </span>
                     )}
                   </Link>
@@ -217,7 +222,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
           </ul>
           {loose.length > 0 && show !== "inactive" && (
             <div className="mt-8">
-              <h2 className="text-sm font-semibold">Contracts not linked to a client yet <span className="font-normal text-ink-3">· {loose.length}, no Zoho project carries their Contract ID yet</span></h2>
+              <h2 className="text-sm font-medium">Contracts not linked to a client yet <span className="font-normal text-ink-3">· {loose.length}, no Zoho project carries their Contract ID yet</span></h2>
               <div className="mt-3 flex flex-wrap gap-4">{loose.map((c) => <ContractPage key={c.slug} c={c} size="sm" />)}</div>
             </div>
           )}
@@ -227,7 +232,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
           {listed.map((c) => (
             <section key={c.name} id={anchor(c.name)} className="mt-5 card scroll-mt-24 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-3"><ClientMark name={c.name} size={36} /><h2 className="text-lg font-semibold">{c.name}</h2><ClientTypeBadge type={c.type} /><ActivePill active={c.active} /></div>
+                <div className="flex flex-wrap items-center gap-3"><ClientMark name={c.name} size={36} /><h2 className="text-lg font-medium">{c.name}</h2><ClientTypeBadge type={c.type} /><ActivePill active={c.active} /></div>
                 <div className="flex flex-wrap gap-1.5">
                   {c.projects.map((p) => (
                     <a key={p.id} href={p.url ?? "#"} target="_blank" rel="noreferrer" className={`inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[11px] hover:text-brand ${p.active ? "text-ink-2" : "text-ink-3 line-through decoration-ink-3/50"}`} title={`${p.name} · ${p.status ?? (p.active ? "active" : "not active")} in Zoho`}>
@@ -237,15 +242,15 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
                 </div>
               </div>
               <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
-                <div><dt className="label">Tasks, all time</dt><dd className="mt-1 text-xl font-semibold num">{c.total}</dd></div>
-                <div><dt className="label">Done</dt><dd className="mt-1 text-xl font-semibold num">{c.done}</dd></div>
-                <div><dt className="label">Open</dt><dd className="mt-1 text-xl font-semibold num">{c.open}</dd></div>
-                <div><dt className="label">Open and overdue</dt><dd className={`mt-1 text-xl font-semibold num ${c.overdue ? "text-crit" : ""}`}>{c.overdue}</dd></div>
-                <div><dt className="label">Last activity</dt><dd className="mt-1 text-base font-semibold num">{c.last ? fmtDate(c.last) : "—"}</dd></div>
+                <div><dt className="label">Tasks, all time</dt><dd className="mt-1 text-xl font-medium num">{c.total}</dd></div>
+                <div><dt className="label">Done</dt><dd className="mt-1 text-xl font-medium num">{c.done}</dd></div>
+                <div><dt className="label">Open</dt><dd className="mt-1 text-xl font-medium num">{c.open}</dd></div>
+                <div><dt className="label">Open and overdue</dt><dd className="mt-1 text-xl font-medium num">{c.overdue}</dd></div>
+                <div><dt className="label">Last activity</dt><dd className="mt-1 text-base font-medium num">{c.last ? fmtDate(c.last) : "—"}</dd></div>
               </dl>
               {c.total > 0 && (
                 <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-line" role="img" aria-label={`${c.done} of ${c.total} tasks done`}>
-                  <div className="h-full shrink-0 bg-good" style={{ width: `${(c.done / c.total) * 100}%` }} />
+                  <div className="h-full shrink-0 bg-brand" style={{ width: `${(c.done / c.total) * 100}%` }} />
                   <div className="h-full shrink-0 bg-crit/70" style={{ width: `${(c.overdue / c.total) * 100}%` }} />
                 </div>
               )}
@@ -259,7 +264,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
       {clients.map((c) => (
         <section key={c.name} id={anchor(c.name)} className="mt-6 card scroll-mt-24 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3"><ClientMark name={c.name} size={36} /><h2 className="text-lg font-semibold">{c.name}</h2><ClientTypeBadge type={c.type} />{directory.find((x) => x.name === c.name) && <ActivePill active={directory.find((x) => x.name === c.name)!.active} />}</div>
+            <div className="flex flex-wrap items-center gap-3"><ClientMark name={c.name} size={36} /><h2 className="text-lg font-medium">{c.name}</h2><ClientTypeBadge type={c.type} />{directory.find((x) => x.name === c.name) && <ActivePill active={directory.find((x) => x.name === c.name)!.active} />}</div>
             <div className="flex flex-wrap gap-2">
               {manager && <>
               <a href={`/api/reports/${month}/client?name=${encodeURIComponent(c.name)}&view=1`} target="_blank" rel="noopener" className="btn"><Icon name="eye" size={15} />View client PDF</a>
@@ -268,9 +273,9 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
             </div>
           </div>
           <div className="mt-3 grid gap-4 md:grid-cols-4 text-sm">
-            <div><div className="label">Delivered</div><div className="mt-1 text-xl font-semibold"><PctText p={c.metrics.delivery} /></div><div className="mt-2"><Meter value={c.metrics.delivery.value} tone={c.metrics.delivery.small ? "none" : ratioTone(c.metrics.delivery.value)} label={`Delivered ${c.metrics.delivery.value ?? 0}%`} /></div></div>
-            <div><div className="label">On time</div><div className="mt-1 text-xl font-semibold"><PctText p={c.metrics.onTime} /></div><div className="mt-2"><Meter value={c.metrics.onTime.value} tone={c.metrics.onTime.small ? "none" : onTimeTone(c.metrics.onTime.value)} delay={120} label={`On time ${c.metrics.onTime.value ?? 0}%`} /></div></div>
-            <div><div className="label">Slipped</div><div className="mt-1 text-xl font-semibold num">{c.metrics.slipped}</div></div>
+            <div><div className="label">Delivered</div><div className="mt-1 text-xl font-medium"><PctText p={c.metrics.delivery} /></div><div className="mt-2"><Meter value={c.metrics.delivery.value} color={c.metrics.delivery.small ? "rgb(var(--ink-3))" : "rgb(var(--brand))"} label={`Delivered ${c.metrics.delivery.value ?? 0}%`} /></div></div>
+            <div><div className="label">On time</div><div className="mt-1 text-xl font-medium"><PctText p={c.metrics.onTime} /></div><div className="mt-2"><Meter value={c.metrics.onTime.value} color={c.metrics.onTime.small ? "rgb(var(--ink-3))" : "rgb(var(--ink-2))"} delay={120} label={`On time ${c.metrics.onTime.value ?? 0}%`} /></div></div>
+            <div><div className="label">Slipped</div><div className="mt-1 text-xl font-medium num">{c.metrics.slipped}</div></div>
             <div>
               <div className="label">Last 6 months</div>
               <div className="mt-2" role="img" aria-label={`Delivery rate by month: ${trends.get(c.name)!.map((t) => `${t.label} ${t.value === null ? "no plan" : `${t.value}%`}`).join(", ")}`}>
@@ -278,7 +283,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
                   {trends.get(c.name)!.map((t, i) => (
                     <div key={i} className="flex h-full w-6 items-end" title={`${t.label}: ${t.value === null ? "no plan" : `${t.value}% of ${t.d}`}`}>
                       <div
-                        className="rise w-full rounded-t-[3px] bg-brand"
+                        className={`rise w-full rounded-t-[3px] ${i === trends.get(c.name)!.length - 1 ? "bg-brand" : "bg-ink/20"}`}
                         style={{ height: !t.value ? "2px" : `${Math.max(6, t.value)}%`, opacity: t.value === null ? 0.25 : 1, ["--d" as string]: `${i * 70}ms` }}
                       />
                     </div>
@@ -291,14 +296,14 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
             </div>
           </div>
           {c.waiting.length > 0 && (
-            <div className="mt-3 rounded-lg bg-warn/10 p-3 text-sm">
-              <div className="font-semibold">Waiting on client ({c.waiting.length})</div>
+            <div className="mt-4 rounded-lg border border-line p-3 text-sm">
+              <div className="font-medium">Waiting on client ({c.waiting.length})</div>
               <ul className="mt-1 space-y-0.5">{c.waiting.sort((a, b) => b.days - a.days).map((w) => <li key={w.row.task.id}>• {w.row.task.name} — <b>{w.days} days</b>{w.row.task.slipNote ? `: ${w.row.task.slipNote}` : ""}</li>)}</ul>
             </div>
           )}
           <div className="mt-3 overflow-x-auto">
             <table className="tbl w-full">
-              <thead><tr><th>Deliverable</th><th>Owner</th><th>Status</th><th>Conf.</th><th>Zoho ID</th><th>Planned due</th><th>Done on</th><th>Reason / remarks</th></tr></thead>
+              <thead><tr><th>Deliverable</th><th>Owner</th><th>Status</th><th>Conf.</th><th>Zoho ID</th><th>Due</th><th>Done on</th><th>Reason / remarks</th></tr></thead>
               <tbody>
                 {[...c.rows].sort((a, b) => Number(a.done) - Number(b.done)).map((r) => (
                   <tr key={r.task.id}>
@@ -320,10 +325,10 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
       ))}
       {others.length > 0 && (
         <>
-          <h2 className="mt-10 text-sm font-semibold uppercase tracking-wide text-ink-3">Nothing due in {label}</h2>
+          <h2 className="mt-10 text-sm font-medium text-ink-2">Nothing due in {label}</h2>
           {others.map((c) => (
             <section key={c.name} id={anchor(c.name)} className="mt-4 card scroll-mt-24 p-4">
-              <div className="flex flex-wrap items-center gap-3"><ClientMark name={c.name} size={36} /><h2 className="text-lg font-semibold">{c.name}</h2><ClientTypeBadge type={c.type} /><ActivePill active={c.active} /><span className="text-xs text-ink-3 num">{c.open} open · {c.done} done all time</span></div>
+              <div className="flex flex-wrap items-center gap-3"><ClientMark name={c.name} size={36} /><h2 className="text-lg font-medium">{c.name}</h2><ClientTypeBadge type={c.type} /><ActivePill active={c.active} /><span className="text-xs text-ink-3 num">{c.open} open · {c.done} done all time</span></div>
               {c.type === "CLIENT" ? <ClientContracts name={c.name} book={book} /> : <p className="mt-2 text-sm text-ink-3">Internal work.</p>}
             </section>
           ))}
@@ -335,9 +340,9 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
       {view === "cards" && loose.length > 0 && show !== "inactive" && (
         <section id="unlinked-contracts" className="mt-10 card scroll-mt-24 p-4">
           <div className="flex items-center gap-3">
-            <span className="chip chip-teal" aria-hidden><Icon name="file" size={15} /></span>
+            
             <div>
-              <h2 className="text-lg font-semibold">Contracts not linked to a client yet</h2>
+              <h2 className="text-lg font-medium">Contracts not linked to a client yet</h2>
               <p className="text-xs text-ink-3">No project in Zoho Projects carries these Contract IDs yet. Once a project has the Contract ID in its Contract &amp; CRM Link section (Create Project on the deal does this), the contract moves into that client&apos;s card on the next sync.</p>
             </div>
           </div>

@@ -1,3 +1,4 @@
+import { cache } from "react";
 // v2 metrics: every monthly number is measured against the month's Plan.
 // Old open tasks and Backlog are kept out unless re-committed (see lib/plan.ts).
 import type { ClientType, PlanItem, PlanSource, Prisma, RemoveReason, SlipReason, StatusBucket } from "@prisma/client";
@@ -217,14 +218,18 @@ async function avgReviewDays(taskIds: string[], month: string, asOf: Date): Prom
  * Everything for one month, optionally for one person.
  * asOf defaults to now (current month) or the month's last moment (past months).
  */
-export async function monthData(month: string, opts: { userId?: string; asOf?: Date; tasks?: FullTask[] } = {}): Promise<MonthData> {
+/** All tasks, loaded once per page request (many month calculations share them). */
+const loadAllTasks = cache(() => loadTasks());
+
+/** light: skip the review-time figure (trend charts don't show it). */
+export async function monthData(month: string, opts: { userId?: string; asOf?: Date; tasks?: FullTask[]; light?: boolean } = {}): Promise<MonthData> {
   const settings = await getSettings();
   const now = new Date();
   const { start, end } = monthRange(month);
   const cur = currentMonth(now);
   const live = month === cur && !opts.asOf;
   const asOf = opts.asOf ?? (now < end ? now : new Date(end.getTime() - 1));
-  const allTasks = opts.tasks ?? (await loadTasks());
+  const allTasks = opts.tasks ?? (await loadAllTasks());
   // For one person: count the tasks they do. Tasks they own but delegated are listed separately.
   const mine = (t: FullTask) => !opts.userId || isDoer(t, opts.userId);
   const delegatedOf = (t: FullTask) => (opts.userId ? delegatedTo(t, opts.userId) : null);
@@ -311,7 +316,7 @@ export async function monthData(month: string, opts: { userId?: string; asOf?: D
   const metrics = computeMetrics(rows, {
     unplannedDone: unplannedDone.length,
     oldPending: old.filter((o) => !o.decision).length,
-    avgReviewDays: await avgReviewDays(rows.map((r) => r.task.id), month, asOf),
+    avgReviewDays: opts.light ? null : await avgReviewDays(rows.map((r) => r.task.id), month, asOf),
   });
   return { month, live, asOf, plan, virtual, rows, removed, unplannedDone, unplannedOpen, old, backlog, closed, metrics, delegated, tasks: allTasks };
 }
@@ -320,7 +325,7 @@ export async function monthData(month: string, opts: { userId?: string; asOf?: D
 export async function previousFor(d: MonthData, userId?: string): Promise<Metrics | null> {
   const prevMonth = addMonths(d.month, -1);
   const asOf = d.live ? new Date(monthRange(prevMonth).start.getTime() + (d.asOf.getTime() - monthRange(d.month).start.getTime())) : undefined;
-  const prev = await monthData(prevMonth, { userId, asOf, tasks: d.tasks });
+  const prev = await monthData(prevMonth, { userId, asOf, tasks: d.tasks, light: true });
   return prev.rows.length ? prev.metrics : null;
 }
 
@@ -426,7 +431,7 @@ export async function trend(n: number, endMonth: string, tasks: FullTask[], user
   const out: TrendPoint[] = [];
   for (let i = n - 1; i >= 0; i--) {
     const mo = addMonths(endMonth, -i);
-    const d = await monthData(mo, { tasks, userId });
+    const d = await monthData(mo, { tasks, userId, light: true });
     out.push({ month: mo, label: monthLabel(mo, true), client: d.metrics.client.delivery.value, internal: d.metrics.internal.delivery.value, onTime: d.metrics.onTime.value, planned: d.metrics.planned });
   }
   return out;

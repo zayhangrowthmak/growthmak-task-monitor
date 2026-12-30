@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -47,7 +48,9 @@ export function isManagerEmail(email: string, storedRole?: string): boolean {
  * MEMBER and gets a view-only dashboard (their overview, everyone's boards, Clients, their own plan).
  * The role is worked out on every request from ADMIN_EMAILS, so removing someone there takes effect at once.
  */
-export async function currentUser(): Promise<User | null> {
+/** Read once per request: the layout and the page both ask. */
+export const currentUser = cache(currentUserNow);
+async function currentUserNow(): Promise<User | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   const p = await verifyToken<{ uid: string }>(token);

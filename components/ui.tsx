@@ -11,10 +11,9 @@ export function ConfidencePill({ level, title }: { level: Confidence; title?: st
   return (
     <span
       title={title ?? undefined}
-      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap"
-      style={{ background: m.color, color: m.text }}
+      className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-ink-2"
     >
-      <Icon name={({ AT_RISK: "alert", TIGHT: "diamond", ON_TRACK: "dot", DONE: "check" } as const)[level as "AT_RISK"] ?? "dot"} size={11} />
+      <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: level === "AT_RISK" ? "#f07b16" : "rgb(var(--ink-3))" }} />
       {m.label}
     </span>
   );
@@ -31,9 +30,7 @@ export function StatusTag({ bucket }: { bucket: StatusBucket }) {
 
 export function ClientTypeBadge({ type }: { type: "CLIENT" | "INTERNAL" }) {
   return (
-    <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${type === "INTERNAL" ? "bg-plane text-ink-2 border border-line" : "bg-brand-soft text-brand-dark"}`}>
-      {type === "INTERNAL" ? "Internal" : "Client"}
-    </span>
+    type === "INTERNAL" ? <span className="text-xs text-ink-3">Internal</span> : null
   );
 }
 
@@ -73,22 +70,17 @@ export function Kpi({
       const good = d > 0 === goodWhenUp;
       deltaEl = (
         <span className={good ? "text-goodText" : "text-crit"}>
-          <Icon name={d > 0 ? "up" : "down"} size={13} className="inline -mt-0.5" /> {Math.abs(d)} {unit} <span className="text-ink-3">{vs}</span>
+          {d > 0 ? "+" : "−"}{Math.abs(d)} {unit} <span className="text-ink-3">{vs}</span>
         </span>
       );
     }
   }
   return (
-    <div className="card p-4 min-w-0" title={title}>
-      <div className="flex items-center justify-between gap-2">
-        <div className="label">{label}</div>
-        {icon && <span className={`chip ${tone === "brand" ? "" : `chip-${tone}`}`} aria-hidden><Icon name={icon} size={15} /></span>}
-      </div>
-      <div className={`mt-1 text-3xl font-semibold tracking-tight ${small ? "text-ink-3" : ""}`}>{figure(value)}</div>
-      {small && <div className="text-[11px] text-ink-3">small sample</div>}
-      {sub && <div className="mt-0.5 text-xs text-ink-2 num">{sub}</div>}
-      {viz && <div className="mt-3">{viz}</div>}
-      <div className="mt-2 text-xs font-medium num">{deltaEl}</div>
+    <div className="card flex min-w-0 flex-col p-5" title={title}>
+      <div className="text-sm text-ink-2">{label}</div>
+      <div className={`mt-3 text-[28px] font-medium leading-none tracking-tight num ${small ? "text-ink-3" : ""}`}>{figure(value)}</div>
+      {sub && <div className="mt-2 text-xs text-ink-3 num">{sub}{small ? " · small sample" : ""}</div>}
+      <div className="mt-auto pt-3 text-xs num">{deltaEl}</div>
     </div>
   );
 }
@@ -115,8 +107,7 @@ export function Bar({ value, color = "rgb(var(--brand))", delay = 0 }: { value: 
 export function SectionTitle({ children, right, icon }: { children: React.ReactNode; right?: React.ReactNode; icon?: import("./Icon").IconName }) {
   return (
     <div className="mb-3 mt-8 flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
-      <h2 className="flex items-center gap-2.5 text-base font-semibold">
-        {icon && <span className="chip" aria-hidden><Icon name={icon} size={15} /></span>}
+      <h2 className="text-base font-medium">
         {children}
       </h2>
       {right}
@@ -132,7 +123,7 @@ export const pctText = (n: number | null | undefined) => (n === null || n === un
 
 export function NavLink({ href, active, children }: { href: string; active?: boolean; children: React.ReactNode }) {
   return (
-    <Link href={href} className={`rounded-lg px-3 py-1.5 text-sm font-medium ${active ? "bg-brand-soft text-brand-dark" : "text-ink-2 hover:bg-plane"}`}>
+    <Link href={href} className={`rounded-lg px-3 py-1.5 text-sm ${active ? "bg-field text-ink shadow-[inset_0_0_0_1px_rgb(var(--line))]" : "text-ink-2 hover:text-ink"}`}>
       {children}
     </Link>
   );
@@ -155,32 +146,32 @@ export const pctSub = (p: Pct) => `${p.n} of ${p.d}`;
 export function StatePill({ state, title }: { state: TaskState; title?: string }) {
   const m = STATE_META[state];
   return (
-    <span title={title} className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap" style={{ background: m.color, color: m.text }}>
-      <Icon name={STATE_ICON[state]} size={11} />
+    <span title={title} className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-ink-2">
+      <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: stateDot(state) }} />
       {m.label}
     </span>
   );
 }
 
+/** The one place status colour lives: red = overdue, orange = at risk, everything else neutral. */
+export const stateDot = (s: TaskState) => (s === "OVERDUE" ? "#d03b3b" : s === "AT_RISK" ? "#f07b16" : s === "DONE" || s === "DONE_LATE" ? "rgb(var(--ink-3) / .5)" : "rgb(var(--ink-3))");
+
 export function ConfPill({ value }: { value: number | null | undefined }) {
   if (!value) return <span className="text-[11px] text-ink-3 whitespace-nowrap">conf. not set</span>;
   const m = USER_CONFIDENCE[value];
   return (
-    <span className="inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap" style={{ background: m.color, color: m.text }} title="Confidence set by the assignee">
-      Conf. {m.label}
+    <span className="whitespace-nowrap text-xs text-ink-3" title="Confidence set by the assignee">
+      Confidence {m.label}
     </span>
   );
 }
 
 
-/** Card header: an icon badge, the title, and an optional note on the right. */
+/** Card header: the title and an optional note on the right. (icon/tone kept for callers, not drawn) */
 export function CardTitle({ icon, children, note, tone = "brand" }: { icon: import("./Icon").IconName; children: React.ReactNode; note?: React.ReactNode; tone?: "brand" | "teal" | "warn" | "crit" }) {
   return (
     <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-      <div className="flex items-center gap-2.5">
-        <span className={`chip ${tone === "brand" ? "" : `chip-${tone}`}`} aria-hidden><Icon name={icon} size={15} /></span>
-        <h2 className="text-sm font-semibold">{children}</h2>
-      </div>
+      <h2 className="text-sm font-medium">{children}</h2>
       {note && <span className="text-xs text-ink-3">{note}</span>}
     </div>
   );

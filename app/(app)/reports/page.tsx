@@ -57,11 +57,11 @@ function Flag({ n, color, label }: { n: number; color: string; label: string }) 
 }
 
 /** Thin neutral bar for a share (never a status colour). */
-function Share({ p }: { p: Pct }) {
+function Share({ p, accent = false }: { p: Pct; accent?: boolean }) {
   const v = Math.max(0, Math.min(100, p.value ?? 0));
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[rgb(var(--brand)/.12)]" aria-hidden>
-      {p.value !== null && v > 0 && <div className="grow h-full rounded-full bg-[rgb(var(--brand))]" style={{ width: `${v}%` }} />}
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink/[.07]" aria-hidden>
+      {p.value !== null && v > 0 && <div className={`grow h-full rounded-full ${accent ? "bg-brand" : "bg-ink/35"}`} style={{ width: `${v}%` }} />}
     </div>
   );
 }
@@ -70,14 +70,13 @@ function Tile({ icon, label, value, sub, p, children, tone = "brand" }: { icon: 
   return (
     <div className="card flex flex-col gap-3 p-4">
       <div className="flex items-center gap-2.5">
-        <span className={`chip ${tone === "teal" ? "chip-teal" : ""}`} aria-hidden><Icon name={icon} size={15} /></span>
+        
         <span className="text-sm font-medium text-ink-2">{label}</span>
       </div>
       <div>
-        <div className="num text-[34px] font-semibold leading-none tracking-tight">{value}</div>
+        <div className="num text-[34px] font-medium leading-none tracking-tight">{value}</div>
         <div className="mt-1.5 text-xs text-ink-3">{sub}{p?.small ? " · small sample" : ""}</div>
       </div>
-      {p && <Share p={p} />}
       {children}
     </div>
   );
@@ -109,7 +108,7 @@ function SlipBreakdown({ n, live }: { n: Nums; live: boolean }) {
                   <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: p.color }} />
                   {p.label}
                 </div>
-                <div className="num mt-1.5 text-2xl font-semibold">{p.value}</div>
+                <div className="num mt-1.5 text-2xl font-medium">{p.value}</div>
                 <div className="text-[11px] text-ink-3">{p.note}</div>
               </li>
             ))}
@@ -128,7 +127,7 @@ function SlipBreakdown({ n, live }: { n: Nums; live: boolean }) {
 
 function Initials({ name }: { name: string }) {
   const s = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
-  return <span aria-hidden className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-plane text-[11px] font-semibold text-ink-2">{s}</span>;
+  return <span aria-hidden className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-plane text-[11px] font-medium text-ink-2">{s}</span>;
 }
 
 function ClientMark({ name }: { name: string }) {
@@ -138,11 +137,11 @@ function ClientMark({ name }: { name: string }) {
   return <img src={logo} alt="" width={28} height={28} className="h-7 w-7 shrink-0 rounded-md border border-line bg-white object-contain p-0.5" />;
 }
 
-function PctCell({ p }: { p: Pct }) {
+function PctCell({ p, accent = false }: { p: Pct; accent?: boolean }) {
   return (
     <div className="min-w-[88px]">
       <div className={`num text-sm ${p.small ? "text-ink-3" : ""}`}>{big(p)} <span className="text-[11px] text-ink-3">{p.d ? `${p.n}/${p.d}` : ""}</span></div>
-      <div className="mt-1"><Share p={p} /></div>
+      <div className="mt-1"><Share p={p} accent={accent} /></div>
     </div>
   );
 }
@@ -169,7 +168,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{manager ? "Monthly report" : "Your monthly report"} · {label}</h1>
+          <h1 className="text-[28px] font-medium leading-tight tracking-[-0.01em]">{manager ? "Monthly report" : "Your monthly report"} · {label}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-3">
             <span>Counts every deliverable due in {label}</span>
             <span>{live ? <span className="inline-flex items-center gap-1.5"><span className="live-dot" aria-hidden />Live, updates with each Zoho sync</span> : "Month closed"}</span>
@@ -186,7 +185,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
         <div className="mt-6"><Empty>No deliverables were due in {label}{manager ? "" : " for you"}. Pick another month.</Empty></div>
       ) : (
         <>
-          <h2 className="mt-6 mb-2 text-xs font-semibold uppercase tracking-wide text-ink-3">Client work</h2>
+          <h2 className="mt-8 mb-3 text-sm font-medium text-ink-2">Client work</h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Tile icon="check" label="Delivered" value={big(c.delivery)} sub={`${c.delivered} of ${c.set} due this month`} p={c.delivery} />
             <Tile icon="clock" label="On time" value={big(c.onTime)} sub={`${c.onTime.n} of ${c.onTime.d} delivered on or before the due date`} p={c.onTime} />
@@ -232,7 +231,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
                       <tr key={p.userId}>
                         <td><span className="flex items-center gap-2.5"><Initials name={p.name} /><span className="font-medium">{p.name}</span></span></td>
                         <td className="num text-right">{n.set}</td>
-                        <td><PctCell p={n.delivery} /></td>
+                        <td><PctCell p={n.delivery} accent /></td>
                         <td><PctCell p={n.onTime} /></td>
                         <td className="num text-right">{n.doneLate || <span className="text-ink-3">0</span>}</td>
                         <td>
@@ -276,11 +275,11 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
                             <span className="flex items-center gap-2.5">
                               <ClientMark name={x.name} />
                               <span className="font-medium">{x.name}</span>
-                              {x.type === "INTERNAL" && <span className="rounded-full bg-plane px-2 py-0.5 text-[10px] font-medium text-ink-2">Internal</span>}
+                              {x.type === "INTERNAL" && <span className="text-xs text-ink-3">Internal</span>}
                             </span>
                           </td>
                           <td className="num text-right">{n.set}</td>
-                          <td><PctCell p={n.delivery} /></td>
+                          <td><PctCell p={n.delivery} accent /></td>
                           <td>
                             <PctCell p={n.slipPct} />
                             <div className="mt-0.5 flex flex-wrap gap-x-2"><Flag n={n.overdue} color={RED} label="overdue" /><Flag n={n.atRisk} color={ORANGE} label="at risk" /></div>

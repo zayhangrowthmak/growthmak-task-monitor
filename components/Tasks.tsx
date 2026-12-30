@@ -13,10 +13,10 @@ const sourceLabel: Record<string, string> = { DUE_DATE: "Planned", RECURRING: "R
 function DueLine({ r }: { r: Row }) {
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-2">
-      <span className="num">Planned {fmtDate(r.plannedDue)}</span>
+      <span className="num">Due {fmtDate(r.plannedDue)}</span>
       {r.dueChanged && <span className="num text-warnText">now {fmtDate(r.task.dueDate)}</span>}
-      {r.slip === "OPEN" && <span className="inline-flex items-center gap-1 font-semibold text-crit"><Icon name="alert" size={12} />{r.daysLate}d overdue</span>}
-      {r.slip === "LATE" && <span className="font-semibold text-crit">done {r.daysLate}d late</span>}
+      {r.slip === "OPEN" && <span className="inline-flex items-center gap-1 font-medium text-crit"><Icon name="alert" size={12} />{r.daysLate}d overdue</span>}
+      {r.slip === "LATE" && <span className="font-medium text-crit">done {r.daysLate}d late</span>}
     </div>
   );
 }
@@ -64,7 +64,7 @@ export function Kanban({ rows, hrefFor }: { rows: Row[]; hrefFor: (id: string) =
         return (
           <div key={b.key} className="rounded-xl bg-plane/80 border border-line p-2">
             <div className="flex items-center justify-between px-1 pb-2">
-              <span className="inline-flex items-center gap-2 text-sm font-semibold">
+              <span className="inline-flex items-center gap-2 text-sm font-medium">
                 <span className="h-2.5 w-2.5 rounded-full" style={{ background: BUCKET_COLOR[b.key] }} />
                 {b.label}
               </span>
@@ -149,7 +149,7 @@ export function TaskDetail({ r, closeHref, dueChanges, readOnly }: { r: Row; mon
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="text-xs font-mono text-ink-3">{t.key} · {t.project.name}</div>
-          <h3 className="text-lg font-semibold leading-snug mt-0.5">{t.name}</h3>
+          <h3 className="text-lg font-medium leading-snug mt-0.5">{t.name}</h3>
         </div>
         {closeHref && <Link href={closeHref} scroll={false} className="btn btn-icon shrink-0" aria-label="Close"><Icon name="x" /></Link>}
       </div>

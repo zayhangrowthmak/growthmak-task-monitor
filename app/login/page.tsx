@@ -25,7 +25,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
     <div className="min-h-screen grid place-items-center p-6">
       <div className="card w-full max-w-sm p-7">
         <Logo height={40} />
-        <div className="mt-4 text-lg font-semibold">Task Monitor</div>
+        <div className="mt-4 text-lg font-medium">Task Monitor</div>
         <p className="mt-2 text-sm text-ink-2">Sign in with your Zoho account to see your tasks, the team&apos;s boards and the client contracts.</p>
         {sp.error && <div className="mt-4 rounded-lg bg-crit/10 p-3 text-sm text-crit">{ERRORS[sp.error] ?? "Sign-in failed."}</div>}
         {zohoConfigured() && <a href="/api/auth/login" className="btn btn-primary mt-5 w-full justify-center py-2">Sign in with Zoho</a>}

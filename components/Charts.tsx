@@ -9,13 +9,13 @@ type SeriesKey = "client" | "internal" | "onTime";
 /** Delivery (Client, Internal) and On-time over recent months on one 0–100% axis. Empty months stay as gaps. */
 export function TrendChart({ data }: { data: TrendPoint[] }) {
   const [hover, setHover] = useState<number | null>(null);
-  const W = 520, H = 210, L = 34, R = 56, T = 12, B = 26;
+  const W = 900, H = 300, L = 40, R = 52, T = 16, B = 30; // drawn near its real size so labels stay small
   const iw = W - L - R, ih = H - T - B;
   const x = (i: number) => L + (data.length === 1 ? iw / 2 : (i / (data.length - 1)) * iw);
   const y = (v: number) => T + ih - (v / 100) * ih;
   const series: { key: SeriesKey; name: string; color: string; dash?: string }[] = [
     { key: "client", name: "Client delivery", color: "var(--c-series-1)" },
-    { key: "internal", name: "Internal delivery", color: "#6250d6" },
+    { key: "internal", name: "Internal delivery", color: "var(--c-series-3)" },
     { key: "onTime", name: "On time", color: "var(--c-series-2)", dash: "4 3" },
   ];
   // Split into segments so a missing month leaves a gap instead of a misleading line
@@ -49,11 +49,11 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
         {[0, 25, 50, 75, 100].map((v) => (
           <g key={v}>
             <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke={v === 0 ? "var(--c-axis)" : "var(--c-grid)"} strokeWidth={1} />
-            <text x={L - 6} y={y(v) + 3} textAnchor="end" fontSize={10} fill="var(--c-muted)">{v}%</text>
+            <text x={L - 6} y={y(v) + 3} textAnchor="end" fontSize={11} fill="var(--c-muted)" fontFamily="var(--font-geist-mono)">{v}%</text>
           </g>
         ))}
         {data.map((d, i) => (
-          <text key={i} x={x(i)} y={H - 8} textAnchor="middle" fontSize={10} fill="var(--c-muted)">{d.label}</text>
+          <text key={i} x={x(i)} y={H - 8} textAnchor="middle" fontSize={11} fill="var(--c-muted)" fontFamily="var(--font-geist-mono)">{d.label}</text>
         ))}
         {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={T} y2={T + ih} stroke="var(--c-axis)" strokeDasharray="3 3" />}
         {series.map((s, si) => (
@@ -61,7 +61,7 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
             {segments(s.key).map((d, i) => <path key={i} d={d} fill="none" stroke={s.color} strokeWidth={2} strokeDasharray={s.dash} strokeLinejoin="round" strokeLinecap="round" />)}
             {data.map((d, i) => d[s.key] === null ? null : <circle key={i} cx={x(i)} cy={y(d[s.key] as number)} r={hover === i ? 5 : 4} fill={s.color} stroke="var(--c-surface)" strokeWidth={2} />)}
             {lastIdx(s.key) >= 0 && (
-              <text x={x(lastIdx(s.key)) + 9} y={y(data[lastIdx(s.key)][s.key] as number) + 4} fontSize={11} fill="var(--c-label)" fontWeight={600}>{Math.round(data[lastIdx(s.key)][s.key] as number)}%</text>
+              <text x={x(lastIdx(s.key)) + 9} y={y(data[lastIdx(s.key)][s.key] as number) + 4} fontSize={12} fill="var(--c-label)" fontWeight={500} fontFamily="var(--font-geist-mono)">{Math.round(data[lastIdx(s.key)][s.key] as number)}%</text>
             )}
           </g>
         ))}
@@ -71,7 +71,7 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
       </svg>
       {hover !== null && data[hover] && (
         <div className="pointer-events-none absolute top-6 rounded-lg border border-line bg-field px-3 py-2 text-xs shadow-sm" style={{ left: `${Math.min(68, (x(hover) / W) * 100)}%` }}>
-          <div className="font-semibold mb-1">{data[hover].label} · {data[hover].planned} planned</div>
+          <div className="font-medium mb-1">{data[hover].label} · {data[hover].planned} planned</div>
           <div>Client delivery: <b>{data[hover].client ?? "—"}{data[hover].client !== null ? "%" : ""}</b></div>
           <div>Internal delivery: <b>{data[hover].internal ?? "—"}{data[hover].internal !== null ? "%" : ""}</b></div>
           <div>On time: <b>{data[hover].onTime ?? "—"}{data[hover].onTime !== null ? "%" : ""}</b></div>

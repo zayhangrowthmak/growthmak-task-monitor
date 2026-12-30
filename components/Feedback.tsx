@@ -37,7 +37,7 @@ export function FeedbackButton() {
         {state?.ok ? (
           <div className="p-6 text-center">
             <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-good/15 text-goodText"><Icon name="check" size={22} /></div>
-            <h2 className="mt-2 text-lg font-semibold">Feedback sent</h2>
+            <h2 className="mt-2 text-lg font-medium">Feedback sent</h2>
             <p className="mt-1 text-sm text-ink-2">{state.message}</p>
             <button className="btn btn-primary mt-5" onClick={() => location.reload()}>Done</button>
           </div>
@@ -45,7 +45,7 @@ export function FeedbackButton() {
           <form action={action} className="space-y-4 p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold">Send feedback</h2>
+                <h2 className="text-lg font-medium">Send feedback</h2>
                 <p className="text-sm text-ink-2">Ideas, problems or anything that looks wrong. It goes straight to the admin.</p>
               </div>
               <button type="button" className="btn btn-icon" aria-label="Close" onClick={() => setOpen(false)}><Icon name="x" /></button>

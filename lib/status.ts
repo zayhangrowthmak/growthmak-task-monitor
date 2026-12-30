@@ -22,13 +22,14 @@ export const bucketLabel = (b: StatusBucket) => ALL_BUCKET_LABELS[b] ?? b;
 
 // Categorical slots (fixed order) — identity colours for the status columns.
 export const BUCKET_COLOR: Record<StatusBucket, string> = {
-  READY: "#898781",
-  IN_PROGRESS: "#2a78d6",
-  BLOCKED: "#eb6834",
-  REVIEW: "#6250d6",
-  COMPLETED: "#1baf7a",
-  BACKLOG: "#c3c2b7",
-  CLOSED: "#c3c2b7",
+  // Columns are told apart by their names; only "in progress" carries the accent.
+  READY: "#b5b5b5",
+  IN_PROGRESS: "#246cc6",
+  BLOCKED: "#404040",
+  REVIEW: "#7a7a7a",
+  COMPLETED: "#d9d9d9",
+  BACKLOG: "#ececec",
+  CLOSED: "#ececec",
 };
 
 /**
