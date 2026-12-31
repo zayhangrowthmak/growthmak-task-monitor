@@ -6,7 +6,7 @@ import { ALL, monthData, groupByPerson, groupByClient, pct, type Row, type Pct }
 import { resolvePeriod } from "@/lib/period";
 import { currentMonth } from "@/lib/time";
 import { slipLabel } from "@/lib/status";
-import { logoFor } from "@/lib/logos";
+import { logoFor, ensureLogos } from "@/lib/logos";
 import { MonthPicker } from "@/components/Pickers";
 import { CardTitle, Empty } from "@/components/ui";
 import { Icon, type IconName } from "@/components/Icon";
@@ -144,6 +144,7 @@ function PctCell({ p, accent = false }: { p: Pct; accent?: boolean }) {
 }
 
 export default async function Reports({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  await ensureLogos();
   const user = await requireUser();
   const manager = user.role === "ADMIN";
   const sp = await searchParams;

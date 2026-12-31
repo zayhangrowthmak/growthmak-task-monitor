@@ -559,3 +559,13 @@ model AuditLog {
 
   @@index([at])
 }
+
+/// A client's logo uploaded from the dashboard (Settings → Client logos). Keyed by the client name
+/// as the dashboard shows it (lower-cased). Overrides the built-in logos in public/logos.
+model ClientLogo {
+  client    String   @id
+  mime      String
+  data      Bytes
+  updatedAt DateTime @default(now()) @updatedAt
+  updatedBy String?
+}

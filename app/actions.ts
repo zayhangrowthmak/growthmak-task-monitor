@@ -227,3 +227,38 @@ export async function refreshThreadAction(form: FormData) {
   await refreshComments(String(form.get("taskId"))).catch((e) => console.error("[updates]", e));
   revalidatePath("/updates");
 }
+
+/** Upload or replace a client's logo (managers). PNG, JPG or WebP up to 1 MB; checked by content, not name. */
+export async function uploadClientLogo(formData: FormData): Promise<{ error?: string }> {
+  const admin = await requireAdmin();
+  const { logoKey, LOGO_MAX_BYTES, ensureLogos } = await import("@/lib/logos");
+  const client = String(formData.get("client") ?? "").trim();
+  const file = formData.get("file");
+  if (!client || !(file instanceof File) || file.size === 0) return { error: "Choose an image first." };
+  if (file.size > LOGO_MAX_BYTES) return { error: "That image is over 1 MB. Export a smaller PNG, JPG or WebP." };
+  const buf = Buffer.from(await file.arrayBuffer());
+  const mime =
+    buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? "image/png"
+    : buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff ? "image/jpeg"
+    : buf.subarray(0, 4).toString("ascii") === "RIFF" && buf.subarray(8, 12).toString("ascii") === "WEBP" ? "image/webp"
+    : null;
+  if (!mime) return { error: "Use a PNG, JPG or WebP image (SVG and other formats aren't accepted)." };
+  const key = logoKey(client);
+  await prisma.clientLogo.upsert({ where: { client: key }, create: { client: key, mime, data: buf, updatedBy: admin.email }, update: { mime, data: buf, updatedBy: admin.email } });
+  await audit(admin, "logo.upload", "Client", key, { bytes: buf.length, mime });
+  await ensureLogos(true);
+  revalidatePath("/", "layout");
+  return {};
+}
+
+/** Remove an uploaded logo; the client falls back to the built-in logo or initials. */
+export async function removeClientLogo(formData: FormData): Promise<void> {
+  const admin = await requireAdmin();
+  const { logoKey, ensureLogos } = await import("@/lib/logos");
+  const key = logoKey(String(formData.get("client") ?? ""));
+  if (!key) return;
+  await prisma.clientLogo.deleteMany({ where: { client: key } });
+  await audit(admin, "logo.remove", "Client", key, {});
+  await ensureLogos(true);
+  revalidatePath("/", "layout");
+}

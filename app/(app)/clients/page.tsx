@@ -1,3 +1,4 @@
+import { ensureLogos } from "@/lib/logos";
 import { notRemoved } from "@/lib/zoho/sync";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
@@ -117,6 +118,7 @@ function ActivePill({ active }: { active: boolean }) {
 }
 
 export default async function Clients({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  await ensureLogos();
   const viewer = await requireUser();
   const manager = viewer.role === "ADMIN";
   const sp = await searchParams;
@@ -160,7 +162,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
         <div>
           <h1 className="text-[32px] font-medium leading-[1.1] tracking-[-0.025em]">Clients · {label}</h1>
           <p className="text-sm text-ink-2 mt-1">
-            Every client we have a Zoho project for. Active means at least one of their projects is live in Zoho Projects. Pick a month to see that month&apos;s deliverables, or All time for the full list.
+            Every client we have a Zoho project for. Active means at least one of their projects is live in Zoho Projects. Pick a month to see that month&apos;s deliverables, or All time for the full list.{viewer.role === "ADMIN" && <> <Link href="/settings#logos" className="text-brand hover:underline">Manage logos</Link></>}
           </p>
         </div>
         <MonthPicker months={options} value={picked} />
