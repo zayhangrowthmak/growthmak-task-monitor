@@ -9,11 +9,11 @@ import { CountUp } from "./Viz";
 
 type K = "done" | "late" | "overdue" | "risk" | "open";
 const FILL: Record<K, string> = {
-  done: "rgb(var(--brand))",
-  late: "rgb(var(--brand) / .4)",
-  overdue: "#d03b3b",
-  risk: "#f07b16",
-  open: "rgb(var(--ink) / .14)",
+  done: "var(--st-done)",
+  late: "var(--st-late)",
+  overdue: "var(--st-overdue)",
+  risk: "var(--st-risk)",
+  open: "var(--st-open)",
 };
 const NAME: Record<K, string> = { done: "Delivered", late: "Delivered late", overdue: "Overdue", risk: "At risk", open: "Open" };
 const kindOf = (r: Row): K => (r.done ? (r.onTime === false ? "late" : "done") : r.state === "OVERDUE" ? "overdue" : r.state === "AT_RISK" ? "risk" : "open");

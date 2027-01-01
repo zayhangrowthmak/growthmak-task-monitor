@@ -8,11 +8,11 @@ import { currentMonth } from "@/lib/time";
 import { slipLabel } from "@/lib/status";
 import { logoFor, ensureLogos } from "@/lib/logos";
 import { MonthPicker } from "@/components/Pickers";
-import { CardTitle, Empty } from "@/components/ui";
+import { CardTitle, Empty, deliveryColor } from "@/components/ui";
 import { Icon, type IconName } from "@/components/Icon";
 
-const RED = "#d03b3b";
-const ORANGE = "#f07b16";
+const RED = "var(--st-overdue)";
+const ORANGE = "var(--st-risk)";
 
 type Nums = { set: number; delivered: number; onTime: Pct; doneLate: number; pending: number; overdue: number; atRisk: number; pushed: number; slipped: number; delivery: Pct; slipPct: Pct };
 
@@ -58,10 +58,11 @@ function Flag({ n, color, label }: { n: number; color: string; label: string }) 
 
 /** Thin neutral bar for a share (never a status colour). */
 function Share({ p, accent = false }: { p: Pct; accent?: boolean }) {
+  const fill = accent ? deliveryColor(p.value, p.small) : undefined;
   const v = Math.max(0, Math.min(100, p.value ?? 0));
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink/[.07]" aria-hidden>
-      {p.value !== null && v > 0 && <div className={`grow h-full rounded-full ${accent ? "bg-brand" : "bg-ink/35"}`} style={{ width: `${v}%` }} />}
+      {p.value !== null && v > 0 && <div className={`grow h-full rounded-full ${accent ? "" : "bg-ink/35"}`} style={{ width: `${v}%`, background: fill }} />}
     </div>
   );
 }
@@ -82,7 +83,7 @@ function Tile({ icon, label, value, sub, p, children, tone = "brand" }: { icon: 
 function SlipBreakdown({ n, live }: { n: Nums; live: boolean }) {
   const parts = [
     { key: "open", label: "Still open, overdue", value: n.overdue, color: RED, note: "past due and not done" },
-    { key: "late", label: "Done late", value: n.doneLate, color: "rgb(var(--ink-2))", note: "finished after the due date" },
+    { key: "late", label: "Done late", value: n.doneLate, color: "var(--st-late)", note: "finished after the due date" },
     { key: "moved", label: "Pushed to a later month", value: n.pushed, color: "rgb(var(--ink-3))", note: "due date moved out of the month" },
   ];
   const total = parts.reduce((a, b) => a + b.value, 0);

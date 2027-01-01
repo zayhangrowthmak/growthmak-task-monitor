@@ -1,4 +1,5 @@
-import { ensureLogos } from "@/lib/logos";
+import { ensureLogos, logoFor, logoSource } from "@/lib/logos";
+import { ClientMenu } from "@/components/ClientMenu";
 import { notRemoved } from "@/lib/zoho/sync";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
@@ -9,7 +10,7 @@ import { ALL, monthData, groupByClient, type FullTask } from "@/lib/metrics";
 import { resolvePeriod } from "@/lib/period";
 import { addMonths, currentMonth, fmtDate, monthLabel } from "@/lib/time";
 import { MonthPicker } from "@/components/Pickers";
-import { ClientTypeBadge, PctText, StatePill, Empty } from "@/components/ui";
+import { ClientTypeBadge, PctText, StatePill, Empty, deliveryColor } from "@/components/ui";
 import { statusWord } from "@/lib/report";
 import { slipLabel } from "@/lib/status";
 import { prisma } from "@/lib/db";
@@ -129,6 +130,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
   const show = (SHOWS.find((x) => x.key === sp.show)?.key ?? "active") as (typeof SHOWS)[number]["key"];
 
   const directory = await clientDirectory();
+  const zohoUrlOf = (name: string) => { const e = directory.find((x) => x.name === name); return (e?.projects.find((p) => p.active && p.url) ?? e?.projects.find((p) => p.url))?.url ?? null; };
   const counts = {
     active: directory.filter((c) => c.active).length,
     inactive: directory.filter((c) => !c.active).length,
@@ -162,7 +164,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
         <div>
           <h1 className="text-[32px] font-medium leading-[1.1] tracking-[-0.025em]">Clients · {label}</h1>
           <p className="text-sm text-ink-2 mt-1">
-            Every client we have a Zoho project for. Active means at least one of their projects is live in Zoho Projects. Pick a month to see that month&apos;s deliverables, or All time for the full list.{viewer.role === "ADMIN" && <> <Link href="/settings#logos" className="text-brand hover:underline">Manage logos</Link></>}
+            Every client we have a Zoho project for. Active means at least one of their projects is live in Zoho Projects. Pick a month to see that month&apos;s deliverables, or All time for the full list.
           </p>
         </div>
         <MonthPicker months={options} value={picked} />
@@ -193,7 +195,8 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
               const obl = contracts.reduce((n, k) => n + obligationSummary(k).total, 0);
               const late = contracts.reduce((n, k) => n + obligationSummary(k).attention, 0);
               return (
-                <li key={c.name}>
+                <li key={c.name} className="group/tile relative">
+                  {viewer.role === "ADMIN" && <ClientMenu client={c.name} uploaded={logoSource(c.name) === "uploaded"} hasLogo={!!logoFor(c.name)} zohoUrl={zohoUrlOf(c.name)} className="!absolute right-1 top-1 z-10 opacity-0 transition-opacity focus-within:opacity-100 group-hover/tile:opacity-100 max-md:opacity-100" />}
                   <Link
                     href={`${link({ view: "cards" })}#${anchor(c.name)}`}
                     className={`lift flex h-full flex-col items-center gap-1.5 rounded-xl border border-line bg-surface px-2 py-2.5 text-center ${c.active ? "" : "opacity-60"}`}
@@ -236,12 +239,13 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
             <section key={c.name} id={anchor(c.name)} className="mt-5 card scroll-mt-24 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-3"><ClientMark name={c.name} size={36} /><h2 className="text-lg font-medium">{c.name}</h2><ClientTypeBadge type={c.type} /><ActivePill active={c.active} /></div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {c.projects.map((p) => (
                     <a key={p.id} href={p.url ?? "#"} target="_blank" rel="noreferrer" className={`inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[11px] hover:text-brand ${p.active ? "text-ink-2" : "text-ink-3 line-through decoration-ink-3/50"}`} title={`${p.name} · ${p.status ?? (p.active ? "active" : "not active")} in Zoho`}>
                       <Icon name="briefcase" size={11} />{p.name}
                     </a>
                   ))}
+                  {viewer.role === "ADMIN" && <ClientMenu client={c.name} uploaded={logoSource(c.name) === "uploaded"} hasLogo={!!logoFor(c.name)} zohoUrl={zohoUrlOf(c.name)} />}
                 </div>
               </div>
               <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
@@ -272,11 +276,12 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
               {manager && <>
               <a href={`/api/reports/${month}/client?name=${encodeURIComponent(c.name)}&view=1`} target="_blank" rel="noopener" className="btn"><Icon name="eye" size={15} />View client PDF</a>
               <a href={`/api/reports/${month}/client?name=${encodeURIComponent(c.name)}`} className="btn"><Icon name="download" size={15} />Download</a>
+              <ClientMenu client={c.name} uploaded={logoSource(c.name) === "uploaded"} hasLogo={!!logoFor(c.name)} zohoUrl={zohoUrlOf(c.name)} />
               </>}
             </div>
           </div>
           <div className="mt-3 grid gap-4 md:grid-cols-4 text-sm">
-            <div><div className="label">Delivered</div><div className="mt-1 text-xl font-medium"><PctText p={c.metrics.delivery} /></div><div className="mt-2"><Meter value={c.metrics.delivery.value} color={c.metrics.delivery.small ? "rgb(var(--ink-3))" : "rgb(var(--brand))"} label={`Delivered ${c.metrics.delivery.value ?? 0}%`} /></div></div>
+            <div><div className="label">Delivered</div><div className="mt-1 text-xl font-medium"><PctText p={c.metrics.delivery} /></div><div className="mt-2"><Meter value={c.metrics.delivery.value} color={deliveryColor(c.metrics.delivery.value, c.metrics.delivery.small)} label={`Delivered ${c.metrics.delivery.value ?? 0}%`} /></div></div>
             <div><div className="label">On time</div><div className="mt-1 text-xl font-medium"><PctText p={c.metrics.onTime} /></div><div className="mt-2"><Meter value={c.metrics.onTime.value} color={c.metrics.onTime.small ? "rgb(var(--ink-3))" : "rgb(var(--ink-2))"} delay={120} label={`On time ${c.metrics.onTime.value ?? 0}%`} /></div></div>
             <div><div className="label">Slipped</div><div className="mt-1 text-xl font-medium num">{c.metrics.slipped}</div></div>
             <div>
@@ -330,8 +335,9 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
         <>
           <h2 className="mt-10 text-sm font-medium text-ink-2">Nothing due in {label}</h2>
           {others.map((c) => (
-            <section key={c.name} id={anchor(c.name)} className="mt-4 card scroll-mt-24 p-4">
-              <div className="flex flex-wrap items-center gap-3"><ClientMark name={c.name} size={36} /><h2 className="text-lg font-medium">{c.name}</h2><ClientTypeBadge type={c.type} /><ActivePill active={c.active} /><span className="text-xs text-ink-3 num">{c.open} open · {c.done} done all time</span></div>
+            <section key={c.name} id={anchor(c.name)} className="relative mt-4 card scroll-mt-24 p-4">
+              {viewer.role === "ADMIN" && <ClientMenu client={c.name} uploaded={logoSource(c.name) === "uploaded"} hasLogo={!!logoFor(c.name)} zohoUrl={zohoUrlOf(c.name)} className="!absolute right-3 top-3" />}
+              <div className="flex flex-wrap items-center gap-3 pr-10"><ClientMark name={c.name} size={36} /><h2 className="text-lg font-medium">{c.name}</h2><ClientTypeBadge type={c.type} /><ActivePill active={c.active} /><span className="text-xs text-ink-3 num">{c.open} open · {c.done} done all time</span></div>
               {c.type === "CLIENT" ? <ClientContracts name={c.name} book={book} /> : <p className="mt-2 text-sm text-ink-3">Internal work.</p>}
             </section>
           ))}

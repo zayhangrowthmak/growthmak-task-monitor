@@ -153,8 +153,13 @@ export function StatePill({ state, title }: { state: TaskState; title?: string }
   );
 }
 
-/** The one place status colour lives: red = overdue, orange = at risk, everything else neutral. */
-export const stateDot = (s: TaskState) => (s === "OVERDUE" ? "#d03b3b" : s === "AT_RISK" ? "#f07b16" : s === "DONE" || s === "DONE_LATE" ? "rgb(var(--ink-3) / .5)" : "rgb(var(--ink-3))");
+/** Status colours: green delivered, light blue delivered late, blue in progress, red overdue, orange at risk, grey open. */
+export const stateDot = (s: TaskState) =>
+  s === "OVERDUE" ? "var(--st-overdue)" : s === "AT_RISK" ? "var(--st-risk)" : s === "DONE" ? "var(--st-done)" : s === "DONE_LATE" ? "var(--st-late)" : s === "ON_TRACK" || s === "TIGHT" ? "var(--st-go)" : "var(--st-open)";
+
+/** Delivery progress colour: under 30% red, 30–69% blue, 70% and up green. */
+export const deliveryColor = (v: number | null, small = false) =>
+  small || v === null ? "rgb(var(--ink-3))" : v < 30 ? "var(--st-overdue)" : v < 70 ? "var(--st-go)" : "var(--st-done)";
 
 export function ConfPill({ value }: { value: number | null | undefined }) {
   if (!value) return <span className="text-[11px] text-ink-3 whitespace-nowrap">conf. not set</span>;

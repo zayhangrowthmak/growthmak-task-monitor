@@ -22,6 +22,8 @@
   --blocked-text: 180 71 29;
   --c-grid: #ececec; --c-axis: #d4d4d4; --c-muted: #8a8a8a; --c-label: #525252; --c-surface: #ffffff;
   --c-series-1: #246cc6; --c-series-2: #a3a3a3; --c-series-3: #525252;
+  /* status colours: green delivered, light blue delivered late, blue in progress, red overdue, orange at risk, grey open */
+  --st-done: #1f9d57; --st-late: #7fb3ef; --st-go: #2f6fd0; --st-overdue: #d03b3b; --st-risk: #f07b16; --st-open: #b4b4b8;
 }
 .dark {
   color-scheme: dark;
@@ -42,6 +44,7 @@
   --blocked-text: 240 140 100;
   --c-grid: #2a2a2d; --c-axis: #3a3a3e; --c-muted: #85858b; --c-label: #a1a1a6; --c-surface: #19191b;
   --c-series-1: #60a0f0; --c-series-2: #6b6b70; --c-series-3: #a1a1a6;
+  --st-done: #3fbf78; --st-late: #8ab9f0; --st-go: #5b9cf0; --st-overdue: #e5534b; --st-risk: #f2862e; --st-open: #55555a;
 }
 /* Red as text needs a lighter step on navy (status fills keep the fixed red) */
 .dark .text-crit { color: #f27a7a; }
@@ -160,23 +163,35 @@ textarea { min-height: auto; }
 .bmap.is-panning { cursor: grabbing; user-select: none; }
 .bmap.is-panning .bslot { pointer-events: none; }
 .bslot { position: relative; z-index: 1; width: var(--w); flex-shrink: 0; cursor: default; }
+/* Kind palette: muted, one hue per level, readable in light and dark. Status colours stay on the dots. */
+[data-kind] { --k: #64748b; }
+[data-kind="root"]  { --k: #3d5394; }  /* service agreement: deep navy */
+[data-kind="order"] { --k: #8b4f87; }  /* service order: plum */
+[data-kind="ob"]    { --k: #15807a; }  /* obligation: teal */
+[data-kind="task"]  { --k: #5a4fc2; }  /* parent task: indigo */
+[data-kind="child"] { --k: #8c6c37; }  /* subtask: bronze */
+.dark [data-kind="root"]  { --k: #93a6e6; }
+.dark [data-kind="order"] { --k: #d59fd0; }
+.dark [data-kind="ob"]    { --k: #5ec8bd; }
+.dark [data-kind="task"]  { --k: #aaa0f4; }
+.dark [data-kind="child"] { --k: #d6b37b; }
 @media (max-width: 640px) { .bmap { padding: 28px 24px 40px; } }
 
 /* the card: face on top; details open below it and push the cards beneath down */
 .bcard {
   position: relative;
   border-radius: 10px;
-  border: 1px solid rgb(var(--line));
-  background: rgb(var(--surface));
+  border: 1px solid color-mix(in srgb, var(--k) 22%, rgb(var(--line)));
+  background: color-mix(in srgb, var(--k) 5%, rgb(var(--surface)));
   box-shadow: 0 1px 2px rgb(0 0 0 / .05);
   transition: border-color 160ms ease, box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .dark .bcard { box-shadow: none; }
-.bslot:hover .bcard { border-color: rgb(var(--ink) / .22); }
-.bslot.is-hot .bcard { border-color: rgb(var(--ink) / .32); box-shadow: 0 16px 36px -16px rgb(0 0 0 / .28); }
-.dark .bslot.is-hot .bcard { box-shadow: 0 16px 36px -16px rgb(0 0 0 / .8); background: rgb(var(--field)); }
+.bslot:hover .bcard { border-color: color-mix(in srgb, var(--k) 45%, rgb(var(--line))); }
+.bslot.is-hot .bcard { border-color: color-mix(in srgb, var(--k) 60%, rgb(var(--line))); background: color-mix(in srgb, var(--k) 8%, rgb(var(--surface))); box-shadow: 0 16px 36px -16px rgb(0 0 0 / .28); }
+.dark .bslot.is-hot .bcard { box-shadow: 0 16px 36px -16px rgb(0 0 0 / .8); }
 .bslot.is-dashed .bcard { border-style: dashed; border-color: rgb(var(--ink) / .22); background: transparent; box-shadow: none; }
-.bslot.is-root .bcard { border-color: rgb(var(--ink) / .3); }
+.bslot.is-root .bcard { border-color: color-mix(in srgb, var(--k) 40%, rgb(var(--line))); }
 .bface {
   position: relative;
   display: flex;
@@ -196,7 +211,7 @@ textarea { min-height: auto; }
 .bface:disabled { cursor: default; }
 .bface:not(:disabled):active { scale: 0.985; }
 .bface:focus-visible { outline: 2px solid rgb(var(--brand)); outline-offset: 2px; }
-.bkind { font-size: 10.5px; line-height: 1; color: rgb(var(--ink-3)); margin-bottom: 4px; }
+.bkind { font-size: 10.5px; font-weight: 500; line-height: 1; color: var(--k); margin-bottom: 4px; }
 /* the details drawer: 0fr -> 1fr animates the real height, so lines and neighbours follow */
 .bmore { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 300ms cubic-bezier(0.22, 1, 0.36, 1); }
 .bmore > div { min-height: 0; overflow: hidden; }
@@ -212,10 +227,10 @@ textarea { min-height: auto; }
 .bchev {
   position: absolute; right: 10px; top: calc(var(--h) / 2); translate: 0 -50%;
   display: grid; place-items: center; height: 20px; width: 20px; border-radius: 6px;
-  color: rgb(var(--ink-2)); background: rgb(var(--ink) / .06);
+  color: var(--k); background: color-mix(in srgb, var(--k) 12%, transparent);
   transition: rotate 300ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease;
 }
-.bslot:hover .bchev { background: rgb(var(--ink) / .1); }
+.bslot:hover .bchev { background: color-mix(in srgb, var(--k) 20%, transparent); }
 .bslot.is-open .bchev { rotate: 180deg; }
 .bslot.is-root .bchev { display: none; }
 .bslot.is-hot .bface .line-clamp-1, .bslot.is-hot .bface .line-clamp-2 { -webkit-line-clamp: unset; }
@@ -230,20 +245,22 @@ textarea { min-height: auto; }
 .blink svg { color: rgb(var(--ink-3)); }
 
 .bpill { border-radius: 6px; padding: 2px 7px; font-size: 11px; font-weight: 500; color: rgb(var(--ink-2)); background: rgb(var(--ink) / .06); }
-.bpill.is-ok { color: rgb(var(--brand)); background: rgb(var(--brand) / .1); }
+.bpill.is-ok { color: var(--st-done); background: color-mix(in srgb, var(--st-done) 12%, transparent); }
+.bpill.is-go { color: var(--st-go); background: color-mix(in srgb, var(--st-go) 12%, transparent); }
 .bpill.is-bad { color: #c03434; background: rgb(208 59 59 / .1); }
 .dark .bpill.is-bad { color: #f27a7a; }
 .bdot { margin-top: 5px; height: 7px; width: 7px; flex-shrink: 0; border-radius: 999px; background: rgb(var(--ink-3) / .45); }
-.bdot.is-ok { background: rgb(var(--brand)); }
-.bdot.is-go { background: rgb(var(--ink)); }
-.bdot.is-bad { background: #d03b3b; }
+.bdot.is-ok { background: var(--st-done); }
+.bdot.is-go { background: var(--st-go); }
+.bdot.is-bad { background: var(--st-overdue); }
 
 /* branches: quiet ink lines; the ones touching the open card turn blue */
-.bline { fill: none; stroke: rgb(var(--ink) / .26); stroke-width: 1.25; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: bdraw 560ms cubic-bezier(0.65, 0, 0.35, 1) forwards; transition: stroke 180ms ease, stroke-width 180ms ease; }
+.bline { fill: none; stroke: color-mix(in srgb, var(--k) 55%, transparent); stroke-width: 1.25; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: bdraw 560ms cubic-bezier(0.65, 0, 0.35, 1) forwards; transition: stroke 180ms ease, stroke-width 180ms ease; }
 .is-hot > .bline { stroke: rgb(var(--brand)); stroke-width: 1.75; }
 @keyframes bdraw { to { stroke-dashoffset: 0; } }
 .bhead { fill: none; stroke: transparent; opacity: 0; animation: bhead 160ms ease-out forwards; }
 .bhead-fill { fill: rgb(var(--ink) / .4); }
+marker[data-kind] .bhead-fill { fill: color-mix(in srgb, var(--k) 75%, transparent); }
 .bhead-fill.is-hot { fill: rgb(var(--brand)); }
 @keyframes bhead { to { opacity: 1; } }
 
@@ -285,3 +302,11 @@ textarea { min-height: auto; }
 .pulse-bar { transform-origin: left; animation: pulsebar 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 @keyframes pulsebar { from { transform: scaleX(0.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pulse-bar { animation: none; } }
+
+/* Dropdown menu (client three-dot menu) */
+.menu-item { display: flex; width: 100%; align-items: center; gap: 10px; border-radius: 6px; padding: 7px 10px; font-size: 13px; color: rgb(var(--ink)); transition: background-color 120ms; }
+.menu-item svg { color: rgb(var(--ink-3)); }
+.menu-item:hover, .menu-item:focus-visible { background: rgb(var(--ink) / .06); outline: none; }
+.menu-pop { transform-origin: top right; animation: menupop 140ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes menupop { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .menu-pop { animation: none; } }

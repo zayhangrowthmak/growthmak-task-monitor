@@ -10,7 +10,7 @@ import { currentMonth, fmtDate, fmtDateTime } from "@/lib/time";
 import { getState, prisma } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { MonthPicker } from "@/components/Pickers";
-import { CardTitle, Kpi, Bar, SectionTitle, ClientTypeBadge, Empty, PctText, pctBig, StatePill } from "@/components/ui";
+import { CardTitle, Kpi, Bar, SectionTitle, ClientTypeBadge, Empty, PctText, pctBig, StatePill, deliveryColor } from "@/components/ui";
 import { TrendChart, ReasonBars } from "@/components/Charts";
 import { WorkloadStrip } from "@/components/Workload";
 import { MonthPulse } from "@/components/MonthPulse";
@@ -197,7 +197,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                     </td>
                     <td className="num">{p.metrics.planned}</td>
                     <td className="num">{p.metrics.completed}</td>
-                    <td><div className="flex items-center gap-2 min-w-32"><Bar value={p.metrics.delivery.value ?? 0} color={p.metrics.delivery.small ? "rgb(var(--ink-3))" : "rgb(var(--brand))"} delay={idx * 60} /><PctText p={p.metrics.delivery} className="text-xs whitespace-nowrap" /></div></td>
+                    <td><div className="flex items-center gap-2 min-w-32"><Bar value={p.metrics.delivery.value ?? 0} color={deliveryColor(p.metrics.delivery.value, p.metrics.delivery.small)} delay={idx * 60} /><PctText p={p.metrics.delivery} className="text-xs whitespace-nowrap" /></div></td>
                     <td className="text-xs whitespace-nowrap"><PctText p={p.metrics.onTime} /></td>
                     <td className={`num ${p.personSlipped ? "font-medium" : "text-ink-3"}`}>{p.personSlipped}</td>
                     <td className="num">{p.metrics.waitingClient}</td>
@@ -223,7 +223,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                     <td><Link href={`/clients?month=${month}#${encodeURIComponent(c.name)}`} className="font-medium hover:text-brand">{c.name}</Link> <ClientTypeBadge type={c.type} /></td>
                     <td className="num text-right">{c.metrics.planned}</td>
                     <td className="num text-right">{c.metrics.completed}</td>
-                    <td><div className="flex min-w-40 items-center gap-3"><Bar value={c.metrics.delivery.value ?? 0} color={c.metrics.delivery.small ? "rgb(var(--ink-3))" : "rgb(var(--brand))"} /><PctText p={c.metrics.delivery} className="text-xs whitespace-nowrap" /></div></td>
+                    <td><div className="flex min-w-40 items-center gap-3"><Bar value={c.metrics.delivery.value ?? 0} color={deliveryColor(c.metrics.delivery.value, c.metrics.delivery.small)} /><PctText p={c.metrics.delivery} className="text-xs whitespace-nowrap" /></div></td>
                     <td className={`num text-right ${c.metrics.slipped ? "" : "text-ink-3"}`}>{c.metrics.slipped}</td>
                     <td className={`num text-right ${c.metrics.waitingClient ? "" : "text-ink-3"}`}>{c.metrics.waitingClient}</td>
                   </tr>

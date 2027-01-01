@@ -9,7 +9,8 @@ import type { BranchContract, BranchObligation, BranchTree, TaskLite } from "@/l
 import { Icon, type IconName } from "./Icon";
 
 type Kind = "root" | "order" | "ob" | "task" | "child";
-// Kinds are told apart by their labels and position, not colour; colour is kept for status (blue done, red overdue).
+// Each kind has its own muted colour (stripe, tint, label, branch line); status keeps its own colours
+// on the dots (green completed, blue in progress, red overdue, grey not started).
 const KIND_LABEL: Record<Kind, string> = { root: "Contract", order: "Service order", ob: "Obligation", task: "Parent task", child: "Subtask" };
 const SLOT: Record<Kind, { w: number; h: number }> = {
   root: { w: 264, h: 176 },
@@ -453,7 +454,7 @@ export default function BranchView({ tree, demo, title, summary, backHref }: { t
             <li className="inline-flex items-center gap-1.5"><span className="bdot !mt-0 is-ok" />Completed</li>
             <li className="inline-flex items-center gap-1.5"><span className="bdot !mt-0 is-go" />In progress</li>
             <li className="inline-flex items-center gap-1.5"><span className="bdot !mt-0 is-bad" />Task overdue</li>
-            <li className="inline-flex items-center gap-1.5"><span className="bdot !mt-0" />Not started</li>
+            <li className="inline-flex items-center gap-1.5"><span className="bdot !mt-0" />Not started or scheduled</li>
           </ul>
           <div className="flex gap-1.5">
             <button type="button" className="btn !min-h-[32px] text-[13px]" onClick={openAll}><Icon name="layers" size={13} />Branch all</button>
@@ -500,7 +501,7 @@ export default function BranchView({ tree, demo, title, summary, backHref }: { t
                       return (
                         <>
                           <span className="flex justify-between text-[12px] text-ink-2"><span>{all.length} obligation{all.length === 1 ? "" : "s"}</span><span className="num">{done} done</span></span>
-                          <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-ink/[.08]"><span className="block h-full rounded-full bg-brand" style={{ width: `${all.length ? (done / all.length) * 100 : 0}%` }} /></span>
+                          <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-ink/[.08]"><span className="block h-full rounded-full bg-[var(--st-done)]" style={{ width: `${all.length ? (done / all.length) * 100 : 0}%` }} /></span>
                         </>
                       );
                     })()}
@@ -643,15 +644,17 @@ export default function BranchView({ tree, demo, title, summary, backHref }: { t
         {/* branches */}
         <svg className="pointer-events-none absolute left-0 top-0" width={box.w} height={box.h} aria-hidden>
           <defs>
-            <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" className="bhead-fill" /></marker>
+            {(["root", "order", "ob", "task", "child"] as Kind[]).map((k) => (
+              <marker key={k} id={`arrow-${k}`} data-kind={k} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" className="bhead-fill" /></marker>
+            ))}
             <marker id="arrow-hot" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" className="bhead-fill is-hot" /></marker>
           </defs>
           {paths.map((p) => {
             const lit = !!hot && (p.from === hot || p.to === hot);
             return (
-              <g key={p.id} className={lit ? "is-hot" : undefined}>
+              <g key={p.id} className={lit ? "is-hot" : undefined} data-kind={p.kind}>
                 <path d={p.d} className="bline" pathLength={1} style={{ animationDelay: `${Math.max(0, p.delay)}ms` }} />
-                <path d={p.d} className="bhead" markerEnd={`url(#${lit ? "arrow-hot" : "arrow"})`} style={{ animationDelay: `${Math.max(0, p.delay) + 520}ms` }} />
+                <path d={p.d} className="bhead" markerEnd={`url(#${lit ? "arrow-hot" : `arrow-${p.kind}`})`} style={{ animationDelay: `${Math.max(0, p.delay) + 520}ms` }} />
               </g>
             );
           })}

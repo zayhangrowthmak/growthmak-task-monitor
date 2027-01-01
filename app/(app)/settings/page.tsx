@@ -1,4 +1,3 @@
-/* eslint-disable @next/next/no-img-element */
 import { notRemoved } from "@/lib/zoho/sync";
 import { requireAdmin } from "@/lib/auth";
 import { Icon } from "@/components/Icon";
@@ -7,9 +6,7 @@ import { prisma, getState } from "@/lib/db";
 import { config, zohoConfigured } from "@/lib/config";
 import { zohoConnected } from "@/lib/zoho/client";
 import { cliqConfigured } from "@/lib/cliq";
-import { cleanProjectName, clientOf } from "@/lib/clients";
-import { ensureLogos, logoFor, logoSource } from "@/lib/logos";
-import { LogoUploader } from "@/components/LogoUploader";
+import { cleanProjectName } from "@/lib/clients";
 import { fmtDateTime } from "@/lib/time";
 import { syncNow, testCliq, setProjectClient, setUserActive, saveSettingsAction, setCliqEmail, addRecurring, toggleRecurring } from "@/app/actions";
 import { getSettings } from "@/lib/settings";
@@ -59,9 +56,6 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const Head = ({ title, ok }: { title: string; ok: boolean }) => (
     <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1"><h2 className="font-medium">{title}</h2><Ok ok={ok} /></div>
   );
-
-  await ensureLogos();
-  const logoClients = [...new Set(projects.filter((p) => p.active || p._count.tasks > 0).map((p) => clientOf({ clientFromTag: null }, p as never).name))].sort((x, y) => x.localeCompare(y));
 
   return (
     <div className="space-y-6">
@@ -153,34 +147,6 @@ export default async function Settings({ searchParams }: { searchParams: Promise
                 </tr>
               ))}
               {!projects.length && <tr><td colSpan={6} className="text-center text-ink-3 py-6">No projects yet. Connect Zoho and sync.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div id="logos" className="scroll-mt-24">
-        <h2 className="text-base font-medium mb-1">Client logos</h2>
-        <p className="mb-3 max-w-[70ch] text-sm text-ink-2">Shown on Clients, Reports and the contract maps. PNG, JPG or WebP up to 1 MB; a square image with a little padding looks best. A client without a logo shows its initials.</p>
-        <div className="card overflow-x-auto">
-          <table className="tbl w-full">
-            <thead><tr><th className="w-16">Logo</th><th>Client</th><th>Source</th><th className="!text-right">Change</th></tr></thead>
-            <tbody>
-              {logoClients.map((name) => {
-                const src = logoFor(name);
-                const from = logoSource(name);
-                return (
-                  <tr key={name}>
-                    <td>
-                      {src
-                        ? <img src={src} alt="" width={36} height={36} className="h-9 w-9 rounded-lg bg-white object-contain p-0.5 ring-1 ring-line" />
-                        : <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-lg bg-plane text-xs font-medium text-ink-2 ring-1 ring-line">{name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("")}</span>}
-                    </td>
-                    <td className="font-medium">{name}</td>
-                    <td className="text-sm text-ink-3">{from === "uploaded" ? "Uploaded" : from === "built-in" ? "Built in" : "Initials"}</td>
-                    <td className="text-right"><LogoUploader client={name} uploaded={from === "uploaded"} /></td>
-                  </tr>
-                );
-              })}
             </tbody>
           </table>
         </div>
