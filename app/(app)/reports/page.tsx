@@ -2,6 +2,7 @@
 // Colour is used only as an identifier: orange = at risk, red = overdue.
 // Managers see everyone; a member sees their own numbers and their own row.
 import { requireUser } from "@/lib/auth";
+import ReportPdfButton from "@/components/ReportPdfButton";
 import { ALL, monthData, groupByPerson, groupByClient, pct, type Row, type Pct } from "@/lib/metrics";
 import { resolvePeriod } from "@/lib/period";
 import { currentMonth } from "@/lib/time";
@@ -164,7 +165,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const clients = manager ? (await groupByClient(d)).filter((x) => x.rows.length > 0) : [];
 
   return (
-    <div>
+    <div id="report">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[32px] font-medium leading-[1.1] tracking-[-0.025em]">{manager ? "Monthly report" : "Your monthly report"} · {label}</h1>
@@ -177,14 +178,17 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
             </span>
           </div>
         </div>
-        <MonthPicker months={options.filter((o) => o.value !== ALL)} value={month} />
+        <div className="flex items-start gap-2" data-pdf-hide>
+          {all.set > 0 && <ReportPdfButton rootId="report" label={`${manager ? "Monthly report" : "Your monthly report"} · ${label}`} filename={`Growthmak-report-${month}.pdf`} />}
+          <MonthPicker months={options.filter((o) => o.value !== ALL)} value={month} />
+        </div>
       </div>
 
       {all.set === 0 ? (
         <div className="mt-6"><Empty>No deliverables were due in {label}{manager ? "" : " for you"}. Pick another month.</Empty></div>
       ) : (
         <>
-          <h2 className="mt-8 mb-3 text-sm font-medium text-ink-2">Client work</h2>
+          <h2 className="mt-8 mb-3 text-sm font-medium text-ink-2" data-pdf-block>Client work</h2>
           <div className="grid grid-cols-1 gap-x-8 gap-y-8 sm:grid-cols-2 xl:grid-cols-4">
             <Tile icon="check" label="Delivered" value={big(c.delivery)} sub={`${c.delivered} of ${c.set} due this month`} p={c.delivery} />
             <Tile icon="clock" label="On time" value={big(c.onTime)} sub={`${c.onTime.n} of ${c.onTime.d} delivered on or before the due date`} p={c.onTime} />
@@ -202,11 +206,11 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
             </Tile>
           </div>
 
-          <div className="mt-12">
+          <div className="mt-12" data-pdf-block>
             <SlipBreakdown n={all} live={live} />
           </div>
 
-          <div className="mt-14 border-t-2 border-ink pt-3">
+          <div className="mt-14 border-t-2 border-ink pt-3" data-pdf-block>
             <div>
               <CardTitle icon="users" note={manager ? `${people.length} people with work due` : "Only your row is shown"}>{manager ? "By person" : "Your row"}</CardTitle>
             </div>
@@ -249,7 +253,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
           </div>
 
           {manager && (
-            <div className="mt-14 border-t-2 border-ink pt-3">
+            <div className="mt-14 border-t-2 border-ink pt-3" data-pdf-block>
               <div>
                 <CardTitle icon="briefcase" note={`${clients.length} clients`}>By client</CardTitle>
               </div>

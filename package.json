@@ -20,6 +20,8 @@
     "@react-pdf/renderer": "^4.9.0",
     "geist": "^1.10.0",
     "jose": "^5.10.0",
+    "jspdf": "^4.2.1",
+    "modern-screenshot": "^4.7.0",
     "next": "^15.5.29",
     "prisma": "^6.19.3",
     "react": "^19.3.1",
