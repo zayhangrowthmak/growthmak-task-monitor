@@ -138,7 +138,7 @@ function ClientMark({ name }: { name: string }) {
 
 function PctCell({ p, accent = false }: { p: Pct; accent?: boolean }) {
   return (
-    <div className="min-w-[88px]">
+    <div className="min-w-0">
       <div className={`num text-sm ${p.small ? "text-ink-3" : ""}`}>{big(p)} <span className="text-[11px] text-ink-3">{p.d ? `${p.n}/${p.d}` : ""}</span></div>
       <div className="mt-1"><Share p={p} accent={accent} /></div>
     </div>
@@ -214,8 +214,9 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
             <div>
               <CardTitle icon="users" note={manager ? `${people.length} people with work due` : "Only your row is shown"}>{manager ? "By person" : "Your row"}</CardTitle>
             </div>
-            <div className="scroll-x fade-x-sm">
-              <table className="tbl w-full">
+            <div className="max-md:overflow-x-auto fade-x-sm">
+              <table className="tbl tbl-fit w-full max-md:min-w-[720px]">
+                <colgroup><col className="w-[22%]" /><col className="w-[6%]" /><col className="w-[16%]" /><col className="w-[16%]" /><col className="w-[9%]" /><col className="w-[13%]" /><col className="w-[18%]" /></colgroup>
                 <thead>
                   <tr>
                     <th className="text-left">Person</th>
@@ -232,7 +233,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
                     const n = nums(p.rows, live, true);
                     return (
                       <tr key={p.userId}>
-                        <td><span className="flex items-center gap-2.5"><Initials name={p.name} /><span className="font-medium">{p.name}</span></span></td>
+                        <td><span className="flex min-w-0 items-center gap-2.5"><Initials name={p.name} /><span className="line-clamp-2 break-words font-medium" title={p.name}>{p.name}</span></span></td>
                         <td className="num text-right">{n.set}</td>
                         <td><PctCell p={n.delivery} accent /></td>
                         <td><PctCell p={n.onTime} /></td>
@@ -257,8 +258,9 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
               <div>
                 <CardTitle icon="briefcase" note={`${clients.length} clients`}>By client</CardTitle>
               </div>
-              <div className="scroll-x fade-x-sm">
-                <table className="tbl w-full">
+              <div className="max-md:overflow-x-auto fade-x-sm">
+                <table className="tbl tbl-fit w-full max-md:min-w-[720px]">
+                  <colgroup><col className="w-[28%]" /><col className="w-[7%]" /><col className="w-[18%]" /><col className="w-[20%]" /><col className="w-[27%]" /></colgroup>
                   <thead>
                     <tr>
                       <th className="text-left">Client</th>
@@ -275,10 +277,10 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
                       return (
                         <tr key={x.name}>
                           <td>
-                            <span className="flex items-center gap-2.5">
+                            <span className="flex min-w-0 items-center gap-2.5">
                               <ClientMark name={x.name} />
-                              <span className="font-medium">{x.name}</span>
-                              {x.type === "INTERNAL" && <span className="text-xs text-ink-3">Internal</span>}
+                              <span className="line-clamp-2 break-words font-medium" title={x.name}>{x.name}</span>
+                              {x.type === "INTERNAL" && <span className="shrink-0 text-xs text-ink-3">Internal</span>}
                             </span>
                           </td>
                           <td className="num text-right">{n.set}</td>
@@ -287,7 +289,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
                             <PctCell p={n.slipPct} />
                             <div className="mt-0.5 flex flex-wrap gap-x-2"><Flag n={n.overdue} color={RED} label="overdue" /><Flag n={n.atRisk} color={ORANGE} label="at risk" /></div>
                           </td>
-                          <td className="text-sm">{reason ?? <span className="text-ink-3">{n.slipped ? "No reason given" : "—"}</span>}</td>
+                          <td className="text-sm">{reason ? <span className="line-clamp-2 break-words" title={reason}>{reason}</span> : <span className="text-ink-3">{n.slipped ? "No reason given" : "—"}</span>}</td>
                         </tr>
                       );
                     })}

@@ -92,6 +92,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: rgb(var(--brand)); w
 .tbl tbody tr { transition: background-color 120ms; }
 .tbl tbody tr:hover { background: rgb(var(--plane)); }
 .tbl tr:last-child td { @apply border-b-0; }
+/* Fitted tables: columns share the width set by their <colgroup>, cells never push past it */
+.tbl-fit { table-layout: fixed; }
+.tbl-fit th { white-space: normal; }
+.tbl-fit td { overflow-wrap: anywhere; vertical-align: middle; }
 input, select, textarea { @apply rounded-lg border border-line bg-field text-ink px-2.5 py-1.5 text-sm outline-none focus:border-brand min-h-[34px] max-sm:min-h-[40px] max-w-full; }
 textarea { min-height: auto; }
 ::placeholder { color: rgb(var(--ink-3)); opacity: 1; }
